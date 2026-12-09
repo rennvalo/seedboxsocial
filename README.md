@@ -80,9 +80,11 @@ No. You can browse, open profiles and watch other videos. What matters is that *
 
 ### When your videos go offline
 
-Closing the tab (or restarting the computer) takes your videos off the air. The next time you open the site, a yellow bar says which of your videos are offline:
+Closing the tab (or restarting the computer) takes your videos off the air until you open the site again. **Then they come back by themselves**: when you share a video, the site keeps a private copy of it in that browser's own storage (it never leaves your device), and uses it to put the video back online as soon as you return. You don't have to do anything.
 
-* In **Chrome and Edge**, the site remembers which files they were. It puts them back online automatically if the browser still allows it, otherwise **Put them back online** asks once for permission.
+The copy is skipped if the browser doesn't have room for it (it uses part of your free disk space), and it's deleted when you **Remove** the video. Clearing the browser's site data, or a private window, also removes it. In those cases a yellow bar says which of your videos are offline:
+
+* In **Chrome and Edge**, the site also remembers which files they were, so **Put them back online** just asks once for permission.
 * In other browsers, **Put them back online** opens the file picker: choose the same video files and the site matches them up. A renamed copy is fine, but it must be the same video, not a re-export. For a video the site converted, choose the copy you saved with **Save a copy**.
 
 **My videos** (top right) lists everything you've shared, with **Put back online** and **Remove** for each one, and your Share Ratio badge.

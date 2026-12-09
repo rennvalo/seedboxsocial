@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Api } from '../lib/api.js'
 import { getBox, respin } from '../lib/p2p.js'
 import { fileFromHandle, forgetFile, recallFile } from '../lib/fileHandles.js'
+import { dropCopy, loadCopy, saveCopy } from '../lib/reelCache.js'
 import { formatBytes, formatDuration, timeAgo } from '../lib/format.js'
 import { useApp } from '../state/AppState.jsx'
 import { Thumb } from '../components/ReelCard.jsx'
@@ -54,6 +55,7 @@ function ReelRow ({ reel, self, onChanged }) {
     setBusy(true)
     try {
       await respin(reel, file)
+      saveCopy(reel.infoHash, file)
       await Api.ackSpinRequests(reel.id).catch(() => {})
       notify('Back on the air!')
       onChanged?.()
@@ -63,7 +65,7 @@ function ReelRow ({ reel, self, onChanged }) {
   }
   const putBack = async () => {
     // Use the remembered file if the browser allows; otherwise ask for it.
-    const file = await fileFromHandle(await recallFile(reel.infoHash), { ask: true })
+    const file = (await loadCopy(reel.infoHash, reel.fileName)) || (await fileFromHandle(await recallFile(reel.infoHash), { ask: true }))
     if (file) doRespin(file)
     else input.current?.click()
   }
@@ -71,6 +73,7 @@ function ReelRow ({ reel, self, onChanged }) {
     if (!confirm(`Remove "${reel.title}"? People will no longer be able to find or watch it.`)) return
     await Api.deleteReel(reel.id)
     forgetFile(reel.infoHash)
+    dropCopy(reel.infoHash)
     onChanged?.()
   }
   return (

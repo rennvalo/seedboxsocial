@@ -111,6 +111,12 @@ test('Tier 1: creator spins a reel, a second deck streams it directly', async ({
     await expect(viewer.page.locator('.scanlines')).toHaveCount(0)
     expect(await viewer.page.evaluate(() => localStorage.getItem('sbs.scanlines'))).toBe('off')
 
+    // Older browsers keep the creator's private copy in IndexedDB instead.
+    await expect.poll(() => creator.page.evaluate(() => new Promise(resolve => {
+      const r = indexedDB.open('sbs-copies'); r.onerror = () => resolve(-1)
+      r.onsuccess = () => { try { const c = r.result.transaction('copies').objectStore('copies').count(); c.onsuccess = () => resolve(c.result) } catch { resolve(0) } }
+    })), { timeout: 20_000 }).toBe(1)
+
     // The creator's "on the air" panel counts the viewer.
     await expect(creator.page.getByTestId('watching-now')).toContainText('1 person watching', { timeout: 30_000 })
   } finally {
@@ -182,12 +188,23 @@ test('Dead Air: no boxes and no Jukebox shows color bars and a ping button', asy
   await viewer.context.close()
 })
 
-test('Offline videos: after a reload the creator gets one button to put them back', async ({ browser }) => {
+test('Offline videos: they come back by themselves after a reload, or with one button', async ({ browser }) => {
   const creator = await newDeck(browser)
   try {
     await shareVideo(creator.page, 'test-reel-c.mp4', { name: `E2E Return ${run}`, title: `E2E Return ${run}` })
     await creator.page.getByRole('button', { name: 'Done' }).click()
 
+    // The site keeps a private copy, so after a reload the video comes back by itself.
+    const copies = () => creator.page.evaluate(async () => {
+      try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('my-videos'); let n = 0; for await (const _ of d.keys()) n++; return n } catch { return 0 } // eslint-disable-line no-unused-vars
+    })
+    await expect.poll(copies, { timeout: 20_000 }).toBe(1)
+    await creator.page.reload()
+    await expect(creator.page.getByRole('banner')).toContainText('Sharing 1 video', { timeout: 30_000 })
+    await expect(creator.page.getByTestId('offline-banner')).toHaveCount(0)
+
+    // Without the copy (e.g. storage cleared), one button and the file picker.
+    await creator.page.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry('my-videos', { recursive: true }))
     await creator.page.reload() // the tab that was playing the video is gone
     const banner = creator.page.getByTestId('offline-banner')
     await expect(banner).toContainText('is offline', { timeout: 30_000 })

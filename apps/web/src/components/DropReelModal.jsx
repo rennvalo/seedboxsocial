@@ -4,6 +4,7 @@ import { Api } from '../lib/api.js'
 import { inspectMp4, probeVideo } from '../lib/mp4Inspect.js'
 import { discard, registerCreatorBox, spinFile, boxStats } from '../lib/p2p.js'
 import { canRemember, pickVideo, rememberFile } from '../lib/fileHandles.js'
+import { saveCopy } from '../lib/reelCache.js'
 import { formatBytes, formatDuration, FORMAT_TAGS } from '../lib/format.js'
 import { useApp } from '../state/AppState.jsx'
 import { Modal, Spinner } from './ui.jsx'
@@ -185,6 +186,7 @@ export default function DropReelModal () {
       })
       registerCreatorBox(reel, spun.torrent)
       rememberFile(reel.infoHash, handle)
+      saveCopy(reel.infoHash, file) // in the background: lets the site bring it back online by itself next time
       setPublished(reel)
       setPhase('live')
       notify('Your video is on the air. Link copied!')
