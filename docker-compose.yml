@@ -11,8 +11,8 @@
 # Own public IP instead of a tunnel:          docker-compose.prod.yml
 #
 # Cloudflare dashboard → Zero Trust → Networks → Tunnels → your tunnel → Public hostnames:
-#   APP_DOMAIN     → HTTP  web:80
-#   SIGNAL_DOMAIN  → HTTP  web:80      (Caddy routes it to the signal service)
+#   APP_DOMAIN     → HTTP  seedbox:80
+#   SIGNAL_DOMAIN  → HTTP  seedbox:80      (Caddy routes it to the signal service)
 #
 # Local check without the tunnel: http://localhost:8080
 name: seedboxsocial
@@ -52,7 +52,9 @@ services:
       ANNOUNCE_INTERVAL_MS: "60000"
     expose: ["4100"]
 
-  web:
+  # The app (Caddy). Named "seedbox" rather than "web" so it can't collide
+  # with another "web" container on a shared server.
+  seedbox:
     build:
       context: .
       dockerfile: deploy/caddy/Dockerfile
@@ -65,6 +67,11 @@ services:
     ports:
       - "127.0.0.1:8080:80"   # local check only; the public path is the tunnel
     depends_on: [api, signal]
+    networks:
+      default:
+        # TEMPORARY: the old name, so the tunnel keeps working until both
+        # public hostnames point at http://seedbox:80. Remove afterwards.
+        aliases: [web]
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -74,7 +81,7 @@ services:
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
-    depends_on: [web]
+    depends_on: [seedbox]
 
 volumes:
   reel_data:   # SQLite metadata (members, reels, heartbeats)

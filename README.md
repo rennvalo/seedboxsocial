@@ -130,10 +130,10 @@ This is the default: a plain `docker compose up` starts the app **and** the Clou
 
    | Public hostname | Service |
    |---|---|
-   | `seedbox.example.com` (the app) | `HTTP` → `web:80` |
-   | `seedbox-signal.example.com` (signaling) | `HTTP` → `web:80` |
+   | `seedbox.example.com` (the app) | `HTTP` → `seedbox:80` |
+   | `seedbox-signal.example.com` (signaling) | `HTTP` → `seedbox:80` |
 
-   The service is `web:80`, not `localhost` and not `5173`. Inside Docker, `web` is the app container. Use one-level hostnames (`seedbox-signal.example.com`, not `signal.seedbox.example.com`), because Cloudflare's free certificate does not cover deeper subdomains. Keep the names free of words like *torrent* or *tracker* so public Wi-Fi filters don't block them.
+   The service is `seedbox:80`, not `localhost` and not `5173`. Inside Docker, `seedbox` is the app container (named that, not `web`, so it can't clash with other containers on a shared server). Use one-level hostnames (`seedbox-signal.example.com`, not `signal.seedbox.example.com`), because Cloudflare's free certificate does not cover deeper subdomains. Keep the names free of words like *torrent* or *tracker* so public Wi-Fi filters don't block them.
 3. **Create `.env`** from the template and fill it in:
    ```sh
    cp .env.example .env
@@ -154,7 +154,7 @@ docker compose up -d --build
 The first build takes a few minutes. Then check:
 
 ```sh
-docker compose ps                       # api, signal, web, cloudflared all "running"
+docker compose ps                       # api, signal, seedbox, cloudflared all "running"
 docker compose logs cloudflared | grep -i "registered tunnel connection"
 ```
 
@@ -181,7 +181,7 @@ All commands run from the project folder in a WSL terminal.
 | Stop everything | `docker compose down` |
 | Status | `docker compose ps` |
 | Follow all logs | `docker compose logs -f` |
-| One service's logs | `docker compose logs -f api` (or `signal`, `web`, `cloudflared`) |
+| One service's logs | `docker compose logs -f api` (or `signal`, `seedbox`, `cloudflared`) |
 | Restart one service | `docker compose restart cloudflared` |
 | Health check | open http://localhost:8080/api/health |
 | Update base images | `docker compose pull && docker compose up -d --build` |
@@ -331,7 +331,7 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 | Symptom | Fix |
 |---|---|
 | Cloudflare error 1033 / "tunnel not found" | `cloudflared` isn't connected. Check `docker compose logs cloudflared`. A wrong or revoked token shows an auth error: copy the token again into `.env` and `docker compose up -d`. |
-| Cloudflare 502 / Bad Gateway | The hostname's service is wrong. It must be `HTTP` → `web:80` (not `localhost`, not `5173`). Also check `docker compose ps` shows `web` running. |
+| Cloudflare 502 / Bad Gateway | The hostname's service is wrong. It must be `HTTP` → `seedbox:80` (not `localhost`, not `5173`). Also check `docker compose ps` shows `seedbox` running. |
 | Works at localhost:8080 but not on the domain | Tunnel or hostname problem; see the two rows above. |
 | `DNS_PROBE_FINISHED_NXDOMAIN` right after adding a hostname | DNS hasn't caught up, or your computer cached the "not found". Wait a minute, then flush DNS (Windows: `ipconfig /flushdns`) or try another device. |
 | SSL error on the signal hostname | It is more than one level deep (`signal.seedbox.example.com`). Use `seedbox-signal.example.com` and update `SIGNAL_DOMAIN`. |
@@ -340,13 +340,13 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 
 | Symptom | Fix |
 |---|---|
-| Stuck on "Connecting…" / `TUNING IN_` forever | Usually the signal hostname. Open `/signal-check`: if **WSS signal** fails, check the second tunnel hostname exists and points to `web:80`, and that `SIGNAL_DOMAIN` in `.env` matches it. Run `docker compose logs signal`. |
+| Stuck on "Connecting…" / `TUNING IN_` forever | Usually the signal hostname. Open `/signal-check`: if **WSS signal** fails, check the second tunnel hostname exists and points to `seedbox:80`, and that `SIGNAL_DOMAIN` in `.env` matches it. Run `docker compose logs signal`. |
 | `/signal-check`: WSS fails with origin errors | `SIGNAL_ALLOWED_ORIGINS` doesn't match the app URL. Leave it commented out (it defaults to `https://APP_DOMAIN`), or include the exact origin. |
 | Dead Air on a video you just shared | The tab you shared it from was closed or reloaded. Open the site again: the yellow bar at the top puts it back online. |
 | "That isn't the same video" when putting it back online | It must be the same file you shared. A renamed copy is fine, but a re-export or a copy from a phone's gallery (often re-encoded) won't match. |
 | "This video can't be shared" | The device couldn't convert it. On an iPhone, set Camera → Formats → Most Compatible, or share from a computer, or convert it first (see [Converting a video](#converting-a-video-that-gets-rejected)). |
 | "This specific encoder configuration is not supported" | Fixed: the site now steps down in size automatically. Reload the page and try again. |
-| Video stays blank / "Connecting…" on an iPhone | Reload the page: older iPhones need the current version of the site. If it persists, check the request log (`docker compose logs web`) for that device's heartbeats. |
+| Video stays blank / "Connecting…" on an iPhone | Reload the page: older iPhones need the current version of the site. If it persists, check the request log (`docker compose logs seedbox`) for that device's heartbeats. |
 | Thin horizontal lines over the picture | That's the old-TV scanline effect. Tap the video and press **Lines on** to turn it off. |
 | No **Save video** button | The sharer turned saving off for that video, or demo mode is on. It is greyed out until the whole video has loaded. |
 | "That exact reel is already in the listings" | Someone already dropped that exact file. Find it in the guide and watch or spin that one. |

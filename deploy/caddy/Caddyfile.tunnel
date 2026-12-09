@@ -3,7 +3,7 @@
 # Cloudflare terminates HTTPS at its edge and cloudflared carries requests to
 # this container over the tunnel as plain HTTP on :80. No certificates, no
 # public ports. In the Cloudflare dashboard, point both public hostnames
-# (APP_DOMAIN and SIGNAL_DOMAIN) at  http://web:80 ; this file routes by Host.
+# (APP_DOMAIN and SIGNAL_DOMAIN) at  http://seedbox:80 ; this file routes by Host.
 
 {
 	auto_https off
@@ -39,7 +39,7 @@ http://{$SIGNAL_DOMAIN} {
 	import security_headers
 	encode zstd gzip
 
-	# Access log (JSON on stdout: `docker compose logs web`). Needed to see what
+	# Access log (JSON on stdout: `docker compose logs seedbox`). Needed to see what
 	# a given phone or browser actually requested when something is slow.
 	log {
 		output stdout
