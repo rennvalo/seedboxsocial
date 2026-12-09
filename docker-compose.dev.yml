@@ -111,7 +111,7 @@ services:
         ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=480x270:rate=30 -f lavfi -i sine=frequency=330:sample_rate=48000
         -t 6 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 96k
         -metadata comment="seedboxsocial e2e mov $$RUN" /fixtures/iphone-clip.mov &&
-        ffmpeg -loglevel error -y -f lavfi -i smptebars=size=480x270:rate=30 -f lavfi -i sine=frequency=770:sample_rate=48000
+        ffmpeg -loglevel error -y -f lavfi -i smptebars=size=1280x720:rate=30 -f lavfi -i sine=frequency=770:sample_rate=48000
         -t 4 -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 300k -c:a libopus
         -metadata comment="seedboxsocial e2e webm $$RUN" /fixtures/other-format.webm &&
         ls -la /fixtures

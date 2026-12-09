@@ -204,3 +204,24 @@ for (const [file, label] of [['iphone-clip.mov', 'an iPhone .mov (H.264)'], ['ot
     }
   })
 }
+
+test('Any video: a phone that refuses big encoder settings still converts (smaller size)', async ({ browser }) => {
+  const creator = await newDeck(browser)
+  // Act like a phone whose H.264 encoder rejects anything wider than 1000 px.
+  await creator.context.addInitScript(() => {
+    const big = c => (c?.width || 0) > 1000
+    const isSup = VideoEncoder.isConfigSupported.bind(VideoEncoder)
+    VideoEncoder.isConfigSupported = async c => big(c) ? { supported: false, config: c } : isSup(c)
+    const cfg = VideoEncoder.prototype.configure
+    VideoEncoder.prototype.configure = function (c) {
+      if (big(c)) throw new DOMException('This specific encoder configuration is not supported in this environment.', 'NotSupportedError')
+      return cfg.call(this, c)
+    }
+  })
+  try {
+    await shareVideo(creator.page, 'other-format.webm', { name: `E2E Small ${run}`, title: `E2E Small encoder ${run}` })
+    await creator.page.getByRole('button', { name: 'Done' }).click()
+  } finally {
+    await creator.context.close()
+  }
+})

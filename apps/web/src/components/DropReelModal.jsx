@@ -138,7 +138,7 @@ export default function DropReelModal () {
         ;[c, p] = await Promise.all([inspectMp4(f), probeVideo(f)])
         if (c.ok && !p.playable) c.problems.push('Your browser could not play the converted video.')
         c.ok = c.problems.length === 0
-        c.warnings.push(...out.notes)
+        c.convertNotes = out.notes
         setFile(f); setHandle(null); setConverted(c.ok)
       } catch (err) {
         c.problems.unshift(err.message || String(err))
@@ -225,7 +225,7 @@ export default function DropReelModal () {
             )}
 
             {converted && check?.ok && (
-              <p className="text-xs text-ink-dim" data-testid="converted-note">✓ Converted to a format every device can play.</p>
+              <p className="text-xs text-ink-dim" data-testid="converted-note">✓ Converted to a format every device can play.{check.convertNotes?.length ? ' ' + check.convertNotes.join(' ') : ''}</p>
             )}
 
             {check && !check.ok && (
