@@ -67,11 +67,6 @@ services:
     ports:
       - "127.0.0.1:8080:80"   # local check only; the public path is the tunnel
     depends_on: [api, signal]
-    networks:
-      default:
-        # TEMPORARY: the old name, so the tunnel keeps working until both
-        # public hostnames point at http://seedbox:80. Remove afterwards.
-        aliases: [web]
 
   cloudflared:
     image: cloudflare/cloudflared:latest
