@@ -53,12 +53,18 @@ export default function OfflineBanner () {
     for (const reel of offline) {
       if (autoTried.current.has(reel.id)) continue
       autoTried.current.add(reel.id)
+      // If the page died while bringing this video back last time (e.g. a
+      // phone ran out of memory), don't try again by itself: show the button.
+      const crashKey = `sbs.resuming.${reel.infoHash}`
+      if (localStorage.getItem(crashKey)) { localStorage.removeItem(crashKey); continue }
       setTrying(s => new Set(s).add(reel.id))
       ;(async () => {
+        localStorage.setItem(crashKey, String(Date.now()))
         try {
           const file = (await loadCopy(reel.infoHash, reel.fileName)) || (await fileFromHandle(await recallFile(reel.infoHash)))
           if (file) { await bringBack(reel, file); await load(); refreshMe() }
         } catch {} finally {
+          localStorage.removeItem(crashKey)
           setTrying(s => { const n = new Set(s); n.delete(reel.id); return n })
         }
       })()

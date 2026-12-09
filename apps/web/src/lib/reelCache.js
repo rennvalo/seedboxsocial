@@ -13,6 +13,7 @@ const DIR = 'my-videos'
 const DB = 'sbs-copies'
 const STORE = 'copies'
 const MARGIN = 200 * 1024 * 1024 // leave room for everything else
+const IDB_MAX = 150 * 1024 * 1024
 
 const useOpfs = () => !!globalThis.__sbsNativeFileWrite && !!navigator.storage?.getDirectory
 
@@ -63,6 +64,9 @@ async function fits (bytes) {
 export async function saveCopy (infoHash, file) {
   if (!infoHash || !file) return false
   try {
+    // Older Safari (iOS 17) can only keep the copy in IndexedDB, which may
+    // pass it through memory: only do that for small videos there.
+    if (!useOpfs() && file.size > IDB_MAX) return false
     if (await hasCopy(infoHash, file.size)) return true
     if (!(await fits(file.size))) return false
     askToKeep()

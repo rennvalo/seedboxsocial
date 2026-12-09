@@ -18,6 +18,39 @@ import { isStaleBuildError, reloadForUpdate } from './update.js'
 // starts. Those browsers keep pieces in memory instead.
 const storeOpts = () => (globalThis.__sbsNativeFileWrite ? {} : { store: MemoryChunkStore, storeCacheSlots: 0 })
 
+/**
+ * A read-only piece store backed by the video file itself, for sharing your
+ * own video. Pieces are read from the file on demand instead of being copied
+ * into memory or browser storage. That copy is what crashed iPhones (iOS 17
+ * Safari holds it all in memory): "A problem repeatedly occurred".
+ */
+function fileStore (file) {
+  return class FileChunkStore {
+    constructor (chunkLength) {
+      this.chunkLength = Number(chunkLength)
+      this.length = file.size
+      this.closed = false
+    }
+
+    put (index, buf, cb = () => {}) { queueMicrotask(() => cb(null)) } // the file already has it
+
+    get (index, opts, cb) {
+      if (typeof opts === 'function') { cb = opts; opts = null }
+      if (this.closed) return queueMicrotask(() => cb(new Error('Storage is closed')))
+      const pieceStart = index * this.chunkLength
+      const pieceLen = Math.min(this.chunkLength, file.size - pieceStart)
+      const offset = opts?.offset || 0
+      const len = opts?.length ?? (pieceLen - offset)
+      if (pieceLen <= 0 || offset + len > pieceLen) return queueMicrotask(() => cb(new Error('Out of range')))
+      file.slice(pieceStart + offset, pieceStart + offset + len).arrayBuffer()
+        .then(b => cb(null, new Uint8Array(b)), err => cb(err))
+    }
+
+    close (cb = () => {}) { this.closed = true; queueMicrotask(() => cb(null)) }
+    destroy (cb = () => {}) { this.closed = true; queueMicrotask(() => cb(null)) }
+  }
+}
+
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov)$/i
 const HEARTBEAT_MS = 15_000
 const MAX_WATCHED_SHARED = 3
@@ -331,7 +364,9 @@ export async function spinFile (file, { webSeedUrl, name } = {}) {
         urlList: webSeedUrl ? [webSeedUrl] : undefined,
         comment: 'Broadcast on SeedBoxSocial',
         createdBy: 'SeedBoxSocial',
-        ...storeOpts()
+        // Serve pieces straight from the file: no second copy in memory or storage.
+        store: fileStore(file),
+        storeCacheSlots: 0
       }, torrent => {
         done = true
         client.removeListener('error', onErr)
