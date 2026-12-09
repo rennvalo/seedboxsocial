@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { formatBytes, formatDuration, hashString, signalLabel, timeAgo } from '../lib/format.js'
+import { formatDuration, hashString, signalLabel, timeAgo } from '../lib/format.js'
 import { SignalMeter, toneClass } from './ui.jsx'
 
 const TAG_STYLE = {
@@ -35,32 +35,27 @@ export function Thumb ({ reel, className = '' }) {
 export default function ReelCard ({ reel, boxes, jukebox }) {
   const sig = signalLabel(boxes, jukebox)
   const offAir = boxes === 0 && !jukebox
+  const who = reel.creator.displayName || `@${reel.creator.handle}`
   return (
     <Link to={`/watch/${reel.slug}`} className="group card overflow-hidden transition hover:-translate-y-0.5 hover:border-ink-faint hover:shadow-[0_12px_40px_-16px_rgba(0,229,255,0.35)]">
       <div className="relative aspect-video bg-black">
         <Thumb reel={reel} className={offAir ? 'grayscale opacity-60' : ''} />
-        <div className="absolute left-2 top-2"><TagChip tag={reel.formatTag} /></div>
         {reel.durationSec && (
           <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[11px] text-ink">{formatDuration(reel.durationSec)}</span>
         )}
         {offAir
-          ? <span className="absolute right-2 top-2 chip border-onair/50 bg-black/70 text-onair">Off-Air</span>
-          : <span className="absolute right-2 top-2 chip border-onair/50 bg-black/70 text-onair"><span className="h-1.5 w-1.5 animate-blink rounded-full bg-onair" />Live</span>}
+          ? <span className="absolute left-2 top-2 chip border-line bg-black/70 text-ink-dim">Offline</span>
+          : <span className="absolute left-2 top-2 chip border-onair/50 bg-black/70 text-onair"><span className="h-1.5 w-1.5 animate-blink rounded-full bg-onair" />On air</span>}
       </div>
-      <div className="space-y-2 p-3.5">
+      <div className="space-y-1.5 p-3.5">
         <h3 className="line-clamp-2 font-semibold leading-snug text-ink group-hover:text-amber">{reel.title}</h3>
-        <div className={`chip ${toneClass(sig.tone)}`}>
-          <SignalMeter level={sig.level} tone={sig.tone} />
-          {boxes} {boxes === 1 ? 'Live Box' : 'Live Boxes'} • {sig.text}
-        </div>
         <div className="flex items-center justify-between gap-2 text-xs text-ink-dim">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-cyan/15 font-mono text-[10px] font-bold text-cyan">{reel.creator.handle[0].toUpperCase()}</span>
-            <span className="truncate" title={`${reel.creator.badge.name}: ${reel.creator.badge.blurb}`}>@{reel.creator.handle}</span>
+          <span className="truncate">{who} · {timeAgo(reel.createdAt)}</span>
+          <span className={`flex shrink-0 items-center gap-1.5 ${toneClass(sig.tone).split(' ').find(c => c.startsWith('text-'))}`} title={`${boxes} ${boxes === 1 ? 'person is' : 'people are'} sharing this video`}>
+            <SignalMeter level={sig.level} tone={sig.tone} />
+            {offAir ? '' : boxes > 0 ? `${boxes} sharing` : 'always on'}
           </span>
-          <span className="shrink-0 font-mono text-[11px] text-ink-faint">{reel.sizeBytes ? formatBytes(reel.sizeBytes, 0) : ''} · {timeAgo(reel.createdAt)}</span>
         </div>
-        {jukebox && <div className="font-mono text-[10px] uppercase tracking-wider text-cyan">♫ 24/7 Jukebox Slot</div>}
       </div>
     </Link>
   )

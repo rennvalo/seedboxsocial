@@ -44,29 +44,25 @@ async function newDeck (browser) {
   return { context, page }
 }
 
-async function joinClub (page, handle) {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Get a Member Card' }).click()
-  await page.locator('#handle').fill(handle)
-  await page.getByRole('button', { name: /Laminate my card/ }).click()
-  await expect(page.getByRole('link', { name: new RegExp(`@${handle}`) })).toBeVisible()
-}
-
-async function dropReel (page, file, { title, mirror } = {}) {
-  await page.getByRole('banner').getByRole('button', { name: /Drop a Reel/ }).click()
+/** The whole share flow a first-time visitor sees: one button, pick a file, type a name, share. */
+async function shareVideo (page, file, { name, title, mirror } = {}) {
+  if (!page.url().startsWith('http')) await page.goto('/')
+  await page.getByRole('banner').getByRole('button', { name: /Share a video/ }).click()
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles(join(FIXTURES, file))
-  await expect(page.getByText('Web-ready: H.264 + AAC')).toBeVisible()
+  const shareBtn = page.getByRole('button', { name: 'Share it' })
+  await expect(shareBtn).toBeVisible({ timeout: 30_000 })
   if (title) await page.locator('#reel-title').fill(title)
+  if (name && await page.locator('#your-name').count()) await page.locator('#your-name').fill(name)
   if (mirror) {
-    await page.locator('label[for=jukebox]').click()
+    await page.getByText('More options').click()
     await page.locator('#ws-url').fill(mirror)
   }
-  await page.getByRole('button', { name: /Spin the Reel/ }).click()
-  const onAir = page.getByRole('dialog', { name: 'On Air' })
+  await shareBtn.click()
+  const live = page.getByRole('dialog', { name: 'On the Air' })
   const failed = page.getByTestId('drop-error')
-  await expect(onAir.or(failed).first()).toBeVisible({ timeout: 60_000 })
-  if (await failed.count()) throw new Error('Drop a Reel failed: ' + (await failed.allTextContents()).join(' | '))
-  const href = await page.getByRole('link', { name: 'Open the Deck' }).getAttribute('href')
+  await expect(live.or(failed).first()).toBeVisible({ timeout: 60_000 })
+  if (await failed.count()) throw new Error('Sharing failed: ' + (await failed.allTextContents()).join(' | '))
+  const href = await page.getByRole('link', { name: 'Watch it' }).getAttribute('href')
   expect(href).toMatch(/^\/watch\//)
   return href
 }
@@ -83,16 +79,15 @@ test('Tier 1: creator spins a reel, a second deck streams it directly', async ({
   const creator = await newDeck(browser)
   const viewer = await newDeck(browser)
   try {
-    await joinClub(creator.page, `e2e_c_${run}`)
-    const watch = await dropReel(creator.page, 'test-reel.mp4', { title: `E2E Direct ${run}` })
+    const watch = await shareVideo(creator.page, 'test-reel.mp4', { name: `E2E Creator ${run}`, title: `E2E Direct ${run}` })
 
     await viewer.page.goto(watch)
     await expect.poll(() => videoTime(viewer.page), { timeout: 60_000 }).toBeGreaterThan(1)
-    // The telemetry bar's badge, not the "how this reel reaches you" legend.
     await expect(viewer.page.getByTestId('route-badge').first()).toHaveAttribute('data-route', 'home-p2p', { timeout: 40_000 })
+    await expect(viewer.page.getByTestId('deck-status')).toContainText('straight from')
 
-    // Creator's On Air panel sees the viewer deck connect.
-    await expect(creator.page.getByText(/deck-[0-9a-f]{4,}/)).toBeVisible({ timeout: 30_000 })
+    // The creator's "on the air" panel counts the viewer.
+    await expect(creator.page.getByTestId('watching-now')).toContainText('1 person watching', { timeout: 30_000 })
   } finally {
     await viewer.context.close()
     await creator.context.close()
@@ -103,8 +98,8 @@ test('Tier 3: with the creator offline, a Jukebox mirror keeps the reel on air',
   const mirror = await startMirror()
   const creator = await newDeck(browser)
   try {
-    await joinClub(creator.page, `e2e_j_${run}`)
-    const watch = await dropReel(creator.page, 'test-reel-b.mp4', {
+    const watch = await shareVideo(creator.page, 'test-reel-b.mp4', {
+      name: `E2E Jukebox ${run}`,
       title: `E2E Jukebox ${run}`,
       mirror: `http://localhost:${MIRROR_PORT}/test-reel-b.mp4`
     })
@@ -151,7 +146,27 @@ test('Dead Air: no boxes and no Jukebox shows color bars and a ping button', asy
   const reel = (await res.json()).reels.find(r => r.isDemo && r.jukeboxSlot === 'none')
   await viewer.page.goto(`/watch/${reel.slug}`)
   await expect(viewer.page.getByText('Technical Difficulties')).toBeVisible({ timeout: 30_000 })
-  await viewer.page.getByRole('button', { name: /Ping Creator to Spin Up/ }).click()
-  await expect(viewer.page.getByText(new RegExp(`Pinged @${reel.creator.handle}|Already rang`))).toBeVisible()
+  // The creator is pinged automatically: nothing to click.
+  await expect(viewer.page.getByTestId('creator-pinged')).toContainText('We let', { timeout: 10_000 })
   await viewer.context.close()
+})
+
+test('Offline videos: after a reload the creator gets one button to put them back', async ({ browser }) => {
+  const creator = await newDeck(browser)
+  try {
+    await shareVideo(creator.page, 'test-reel-c.mp4', { name: `E2E Return ${run}`, title: `E2E Return ${run}` })
+    await creator.page.getByRole('button', { name: 'Done' }).click()
+
+    await creator.page.reload() // the tab that was playing the video is gone
+    const banner = creator.page.getByTestId('offline-banner')
+    await expect(banner).toContainText('is offline', { timeout: 30_000 })
+
+    const chooser = creator.page.waitForEvent('filechooser')
+    await banner.getByRole('button', { name: /back online/ }).click()
+    await (await chooser).setFiles(join(FIXTURES, 'test-reel-c.mp4'))
+    await expect(banner).toBeHidden({ timeout: 30_000 })
+    await expect(creator.page.getByRole('banner')).toContainText('Sharing 1 video')
+  } finally {
+    await creator.context.close()
+  }
 })

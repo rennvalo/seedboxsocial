@@ -11,6 +11,7 @@ import { Api } from './api.js'
 
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov)$/i
 const HEARTBEAT_MS = 15_000
+const MAX_WATCHED_SHARED = 3
 
 let clientPromise = null
 let iceCache = null // { iceServers, signalUrl, expiresAt }
@@ -216,7 +217,8 @@ function register (reel, torrent, role) {
     reel,
     torrent,
     role,
-    keepSpinning: role === 'creator',
+    // Everyone keeps sharing what they watched while the tab stays open.
+    keepSpinning: true,
     route: null,
     routeDetail: null,
     remoteSignal: null,
@@ -232,6 +234,9 @@ function register (reel, torrent, role) {
   })
   torrent.on('done', emit)
   setTimeout(() => beat(box), 1500)
+  // Bound memory: keep sharing only the most recently watched videos.
+  const watched = [...boxes.values()].filter(b => b.role !== 'creator').sort((a, b) => a.startedAt - b.startedAt)
+  for (const old of watched.slice(0, Math.max(0, watched.length - MAX_WATCHED_SHARED))) release(old.reelId, { force: true })
   emit()
   return box
 }
@@ -287,7 +292,7 @@ export function setKeepSpinning (reelId, value) {
  * Hash a local file into a reel entirely in the browser. Returns the live
  * torrent plus a base64 "tape label" for the API. No video bytes are uploaded.
  */
-export async function spinFile (file, { webSeedUrl } = {}) {
+export async function spinFile (file, { webSeedUrl, name } = {}) {
   const client = await getClient()
   const ice = await getIceConfig()
   return new Promise((resolve, reject) => {
@@ -296,7 +301,7 @@ export async function spinFile (file, { webSeedUrl } = {}) {
     client.once('error', onErr)
     try {
       client.seed(file, {
-        name: file.name,
+        name: name || file.name,
         announce: [ice.signalUrl],
         urlList: webSeedUrl ? [webSeedUrl] : undefined,
         comment: 'Broadcast on SeedBoxSocial',
@@ -324,13 +329,23 @@ export async function respin (reel, file) {
   const client = await getClient()
   const existing = await client.get(reel.infoHash)
   if (existing) await client.remove(reel.infoHash, { destroyStore: true })
-  const out = await spinFile(file, { webSeedUrl: reel.webSeedUrl })
+  // Use the original file name, so a renamed copy of the same video still matches.
+  const out = await spinFile(file, { webSeedUrl: reel.webSeedUrl, name: reel.fileName || undefined })
   if (out.infoHash !== reel.infoHash) {
     await client.remove(out.infoHash, { destroyStore: true })
-    throw new Error('That is a different tape. Use the exact same file (same name and contents) you originally dropped.')
+    throw new Error(`That isn't the same video as "${reel.title}". Choose the original file.`)
   }
   boxes.delete(reel.id)
   return register(reel, out.torrent, 'creator')
+}
+
+/** Drop a video that was prepared for sharing but never published. */
+export async function discard (infoHash) {
+  if (!infoHash || [...boxes.values()].some(b => b.torrent?.infoHash === infoHash)) return
+  try {
+    const client = await getClient()
+    if (await client.get(infoHash)) await client.remove(infoHash, { destroyStore: true })
+  } catch {}
 }
 
 function bytesToBase64 (bytes) {

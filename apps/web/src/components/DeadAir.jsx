@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Api } from '../lib/api.js'
 import { Spinner } from './ui.jsx'
 
@@ -20,34 +20,33 @@ export function SmpteBars () {
   )
 }
 
+/**
+ * Shown when nobody who has the video is online. The creator is pinged
+ * automatically (once per visit), and playback starts by itself as soon as
+ * someone with the video comes back, so there is nothing to click.
+ */
 export default function DeadAir ({ reel, demo, note }) {
-  const [state, setState] = useState({ busy: false, msg: null })
-  const ping = async () => {
-    setState({ busy: true, msg: null })
-    if (demo) {
-      await new Promise(r => setTimeout(r, 700))
-      return setState({ busy: false, msg: `Pinged @${reel.creator.handle} (simulated). Somewhere, a pager beeps.` })
-    }
-    try {
-      const r = await Api.pingCreator(reel.id)
-      setState({ busy: false, msg: r.message })
-    } catch (err) {
-      setState({ busy: false, msg: err.message })
-    }
-  }
+  const name = reel.creator.displayName || `@${reel.creator.handle}`
+  const [pinged, setPinged] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const go = demo ? new Promise(r => setTimeout(r, 700)) : Api.pingCreator(reel.id).catch(() => null)
+    go.then(() => alive && setPinged(true))
+    return () => { alive = false }
+  }, [reel.id, demo])
   return (
     <div className="absolute inset-0">
       <SmpteBars />
       <div className="absolute inset-0 grid place-items-center p-4">
         <div className="max-w-md rounded-lg border-2 border-white/80 bg-black/85 p-5 text-center shadow-2xl">
-          <div className="font-mono text-xs uppercase tracking-[0.35em] text-onair">● Dead Air · Box Offline</div>
+          <div className="font-mono text-xs uppercase tracking-[0.35em] text-onair">● Dead Air</div>
           <h3 className="mt-2 font-mono text-lg font-bold uppercase text-white">Technical Difficulties</h3>
           <p className="mt-1 text-sm text-ink">Nobody has this reel loaded in their SeedBox right now.</p>
-          <p className="mt-1 text-xs text-ink-dim">{note || 'No Live Boxes answered and there is no 24/7 Jukebox Slot attached. Please stand by.'}</p>
-          <button className="btn-amber mt-4" onClick={ping} disabled={state.busy}>
-            {state.busy ? <Spinner /> : '☎'} Ping Creator to Spin Up
-          </button>
-          {state.msg && <p className="mt-3 font-mono text-xs text-cyan">{state.msg}</p>}
+          <p className="mt-2 text-xs text-ink-dim">{note || 'This video plays from the computer of whoever shared it, and that computer is offline.'}</p>
+          <p className="mt-3 flex items-center justify-center gap-2 font-mono text-xs text-cyan" data-testid="creator-pinged">
+            {pinged ? `☎ We let ${name} know you want to watch.` : <><Spinner /> Letting {name} know…</>}
+          </p>
+          <p className="mt-1 text-xs text-ink-faint">Leave this page open: it starts playing by itself when the video is back.</p>
         </div>
       </div>
     </div>

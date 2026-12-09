@@ -2,109 +2,147 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Api } from '../lib/api.js'
 import { inspectMp4, probeVideo } from '../lib/mp4Inspect.js'
-import { registerCreatorBox, spinFile, boxStats } from '../lib/p2p.js'
-import { formatBytes, formatDuration, formatSpeed, FORMAT_TAGS } from '../lib/format.js'
+import { discard, registerCreatorBox, spinFile, boxStats } from '../lib/p2p.js'
+import { canRemember, pickVideo, rememberFile } from '../lib/fileHandles.js'
+import { formatBytes, formatDuration, FORMAT_TAGS } from '../lib/format.js'
 import { useApp } from '../state/AppState.jsx'
-import { Modal, RouteBadge, Spinner, Stat, Toggle } from './ui.jsx'
+import { Modal, Spinner } from './ui.jsx'
 
 const titleFromFile = name => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)
+const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1)
 
-function DropZone ({ onFile }) {
+function PickZone ({ onPick }) {
   const [over, setOver] = useState(false)
   const input = useRef(null)
+  const browse = async () => {
+    if (canRemember()) {
+      try { const r = await pickVideo(); if (r) onPick(r.file, r.handle); return } catch {}
+    }
+    input.current?.click()
+  }
   return (
     <div
       onDragOver={e => { e.preventDefault(); setOver(true) }}
       onDragLeave={() => setOver(false)}
-      onDrop={e => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f) }}
-      onClick={() => input.current?.click()}
-      className={`grid cursor-pointer place-items-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition ${over ? 'border-amber bg-amber/5' : 'border-line hover:border-ink-faint'}`}
+      onDrop={e => {
+        e.preventDefault(); setOver(false)
+        const item = e.dataTransfer.items?.[0]
+        // Ask for the handle during the drop event itself (browsers only allow it then).
+        const handlePromise = item?.getAsFileSystemHandle ? item.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null)
+        const f = e.dataTransfer.files?.[0]
+        if (f) handlePromise.then(h => onPick(f, h?.kind === 'file' ? h : null))
+      }}
+      onClick={browse}
+      role="button"
+      tabIndex={0}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') browse() }}
+      className={`grid cursor-pointer place-items-center rounded-xl border-2 border-dashed px-6 py-14 text-center transition ${over ? 'border-amber bg-amber/5' : 'border-line hover:border-ink-faint'}`}
     >
       <div>
-        <div className="text-4xl" aria-hidden>📼</div>
-        <p className="mt-3 font-semibold">Drop a tape here, or click to browse</p>
-        <p className="mt-1 text-sm text-ink-dim">MP4 with H.264 video + AAC audio. The file stays on your computer.</p>
-        <p className="mt-1 font-mono text-[11px] text-ink-faint">Your browser fingerprints it locally and becomes the first Live Box.</p>
+        <div className="text-5xl" aria-hidden>📼</div>
+        <p className="mt-3 text-lg font-semibold">Choose a video</p>
+        <p className="mt-1 text-sm text-ink-dim">or drag it here</p>
+        <p className="mt-4 text-xs text-ink-faint">Your video stays on your computer. Nothing is uploaded.</p>
       </div>
-      <input ref={input} type="file" accept="video/mp4,.mp4,.m4v" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f) }} />
+      <input ref={input} type="file" accept="video/mp4,.mp4,.m4v" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onPick(f, null); e.target.value = '' }} />
     </div>
   )
 }
 
-/** Live "On Air" panel for the creator after publishing. */
-function OnAir ({ reel, torrent, onClose }) {
-  const [st, setSt] = useState(null)
-  const [viewers, setViewers] = useState([])
+/** Shown once the video is live: the link to send, and who is watching. */
+function Live ({ reel, onClose }) {
+  const [watching, setWatching] = useState(0)
+  const [copied, setCopied] = useState(false)
+  const link = `${location.origin}/watch/${reel.slug}`
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch {}
+  }
+  useEffect(() => { copy() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const t = setInterval(() => {
-      const s = boxStats(reel.id)
-      setSt(s)
-      setViewers((torrent.wires || []).filter(w => w.type !== 'webSeed').map(w => ({ id: w.peerId?.slice?.(0, 8) || '????', up: w.uploaded || 0 })))
-    }, 1000)
+    const t = setInterval(() => setWatching(boxStats(reel.id)?.wires || 0), 1000)
     return () => clearInterval(t)
-  }, [reel.id, torrent])
+  }, [reel.id])
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-onair/40 bg-onair/10 p-4">
-        <div className="flex items-center gap-2 font-mono text-sm font-bold uppercase tracking-widest text-onair">
-          <span className="h-2.5 w-2.5 animate-blink rounded-full bg-onair" /> On Air
-        </div>
-        <p className="mt-1 text-sm">"{reel.title}" is live. This tab is the primary SeedBox: <b>keep it open</b> so viewers can tune in{reel.jukeboxSlot === 'mirror' ? ' (your Jukebox mirror covers you when it is closed)' : ''}.</p>
+    <div className="space-y-5 text-center">
+      <div>
+        <div className="text-4xl" aria-hidden>📺</div>
+        <h3 className="mt-2 text-xl font-bold">"{reel.title}" is on the air!</h3>
+        <p className="mt-1 text-sm text-ink-dim">Send this link to anyone you want to watch it.</p>
       </div>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="Viewer decks" value={viewers.length} tone="amber" />
-        <Stat label="↑ Upload" value={formatSpeed(st?.uploadSpeed)} tone="cyan" />
-        <Stat label="Shared" value={formatBytes(st?.uploaded || 0)} />
-        <div><div className="font-mono text-[10px] uppercase tracking-widest text-ink-faint">Route</div><RouteBadge route={st?.route || 'unknown'} /></div>
+      <div className="flex items-center gap-2 rounded-lg border border-line bg-obsidian p-2">
+        <input readOnly value={link} className="min-w-0 flex-1 bg-transparent px-2 font-mono text-sm outline-none" onFocus={e => e.target.select()} aria-label="Link to your video" />
+        <button className="btn-amber shrink-0" onClick={copy}>{copied ? '✓ Copied' : 'Copy link'}</button>
       </div>
-      <div className="rounded-lg border border-line bg-obsidian p-3 font-mono text-xs">
-        <div className="mb-1 text-ink-faint">CONNECTED DECKS</div>
-        {viewers.length === 0
-          ? <div className="text-ink-dim">Nobody yet. Share the link and pour a drink. <span className="animate-blink">▌</span></div>
-          : viewers.map((v, i) => <div key={i} className="flex justify-between"><span className="text-cyan">deck-{v.id}</span><span>{formatBytes(v.up)} sent</span></div>)}
+      <p className="font-mono text-sm" data-testid="watching-now">
+        <span className={watching ? 'text-signal-good' : 'text-ink-dim'}>● {watching} {watching === 1 ? 'person' : 'people'} watching now</span>
+      </p>
+      <div className="rounded-lg border border-amber/30 bg-amber/5 p-3 text-left text-sm text-ink-dim">
+        <b className="text-amber">Keep this tab open.</b> Your computer is what plays the video for everyone.
+        If you close it, the video goes offline until you come back, and then we'll help you put it back on.
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Link to={`/watch/${reel.slug}`} onClick={onClose} className="btn-amber">Open the Deck</Link>
-        <button className="btn-ghost" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/watch/${reel.slug}`) }}>⧉ Copy watch link</button>
-        <button className="btn-ghost ml-auto" onClick={onClose}>Close (keeps spinning)</button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Link to={`/watch/${reel.slug}`} onClick={onClose} className="btn-ghost">Watch it</Link>
+        <button className="btn-ghost" onClick={onClose}>Done</button>
       </div>
     </div>
   )
 }
 
 export default function DropReelModal () {
-  const { setDropOpen, notify, demoMode } = useApp()
+  const { setDropOpen, notify, member, ensureMember } = useApp()
   const [file, setFile] = useState(null)
+  const [handle, setHandle] = useState(null)
   const [check, setCheck] = useState(null)
   const [probe, setProbe] = useState(null)
-  const [checking, setChecking] = useState(false)
-  const [form, setForm] = useState({ title: '', description: '', formatTag: 'Home Movie', jukebox: false, jukeboxKind: 'mirror', webSeedUrl: '' })
-  const [phase, setPhase] = useState('pick') // pick | form | spinning | onair
+  const [form, setForm] = useState({ title: '', name: '', description: '', formatTag: 'Home Movie', webSeedUrl: '' })
+  const [phase, setPhase] = useState('pick') // pick | form | sharing | live
   const [error, setError] = useState(null)
   const [published, setPublished] = useState(null)
+  const prep = useRef(null) // background fingerprinting, started as soon as the file checks out
+
+  // Closed without sharing: drop the prepared video. (discard() never touches a
+  // video that was published, because published videos are registered boxes.)
+  useEffect(() => () => { prep.current?.then(s => discard(s?.infoHash)).catch(() => {}) }, [])
+
   const close = () => setDropOpen(false)
 
-  const onFile = async f => {
-    setFile(f); setError(null); setChecking(true); setPhase('form')
-    setForm(s => ({ ...s, title: s.title || titleFromFile(f.name) }))
-    const [c, p] = await Promise.all([inspectMp4(f), probeVideo(f)])
-    if (c.ok && !p.playable) c.problems.push('Your browser could not decode this file. Re-export as H.264 + AAC MP4.')
-    c.ok = c.problems.length === 0
-    setCheck(c); setProbe(p); setChecking(false)
+  const reset = () => {
+    if (prep.current) prep.current.then(s => discard(s?.infoHash)).catch(() => {})
+    prep.current = null
+    setFile(null); setHandle(null); setCheck(null); setProbe(null); setError(null); setPhase('pick')
   }
 
-  const submit = async e => {
+  const onPick = async (f, h) => {
+    setFile(f); setHandle(h); setError(null); setCheck(null); setProbe(null); setPhase('form')
+    setForm(s => ({ ...s, title: capitalize(titleFromFile(f.name)) }))
+    const [c, p] = await Promise.all([inspectMp4(f), probeVideo(f)])
+    if (c.ok && !p.playable) c.problems.push('Your browser could not play this file.')
+    c.ok = c.problems.length === 0
+    setCheck(c); setProbe(p)
+    if (c.ok) {
+      prep.current = spinFile(f)
+      prep.current.catch(() => {})
+    }
+  }
+
+  const share = async e => {
     e.preventDefault()
     setError(null)
-    const mirror = form.jukebox && form.jukeboxKind === 'mirror' ? form.webSeedUrl.trim() : ''
-    if (form.jukebox && form.jukeboxKind === 'mirror' && !/^https:\/\//.test(mirror) && !/^http:\/\/localhost/.test(mirror)) {
-      return setError('Jukebox mirror must be an https:// URL to the exact same file.')
+    const mirror = form.webSeedUrl.trim()
+    if (mirror && !/^https:\/\//.test(mirror) && !/^http:\/\/localhost/.test(mirror)) {
+      return setError('The always-on copy must be an https:// link to the exact same file.')
     }
-    setPhase('spinning')
+    setPhase('sharing')
     try {
-      const spun = await spinFile(file, { webSeedUrl: mirror || undefined })
+      if (!member) await ensureMember(form.name)
+      let spun = await prep.current
+      if (mirror) {
+        // The always-on link is part of the video's label, so prepare it again with the link.
+        await discard(spun.infoHash)
+        spun = await spinFile(file, { webSeedUrl: mirror })
+      }
       const { reel } = await Api.createReel({
-        title: form.title,
+        title: form.title.trim() || capitalize(titleFromFile(file.name)) || 'Untitled tape',
         description: form.description,
         formatTag: form.formatTag,
         magnetUri: spun.magnetUri,
@@ -113,98 +151,100 @@ export default function DropReelModal () {
         sizeBytes: file.size,
         durationSec: probe?.duration || null,
         thumbData: probe?.thumb || null,
-        jukeboxSlot: form.jukebox ? form.jukeboxKind : 'none',
+        jukeboxSlot: mirror ? 'mirror' : 'none',
         webSeedUrl: mirror || null
       })
       registerCreatorBox(reel, spun.torrent)
-      setPublished({ reel, torrent: spun.torrent })
-      setPhase('onair')
-      notify('Spinning the Reel. You are on the air!')
+      rememberFile(reel.infoHash, handle)
+      setPublished(reel)
+      setPhase('live')
+      notify('Your video is on the air. Link copied!')
     } catch (err) {
-      setError(err.message || String(err))
+      setError(err.status === 409 && /reel/i.test(err.message) ? 'This exact video has already been shared. Find it on the home page.' : err.message || String(err))
       setPhase('form')
     }
   }
 
+  const sharing = phase === 'sharing'
+
   return (
-    <Modal title={phase === 'onair' ? 'On Air' : 'Drop a Reel'} onClose={close} wide>
-      {phase === 'pick' && <DropZone onFile={onFile} />}
+    <Modal title={phase === 'live' ? 'On the Air' : 'Share a video'} onClose={close} wide={phase === 'form' || sharing}>
+      {phase === 'pick' && <PickZone onPick={onPick} />}
 
-      {phase === 'onair' && published && <OnAir reel={published.reel} torrent={published.torrent} onClose={close} />}
+      {phase === 'live' && published && <Live reel={published} onClose={close} />}
 
-      {(phase === 'form' || phase === 'spinning') && file && (
-        <form onSubmit={submit} className="grid gap-5 md:grid-cols-[240px_minmax(0,1fr)]">
-          <div className="space-y-3">
+      {(phase === 'form' || sharing) && file && (
+        <form onSubmit={share} className="grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="space-y-2">
             <div className="aspect-video overflow-hidden rounded-lg border border-line bg-black">
-              {probe?.thumb ? <img src={probe.thumb} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-ink-faint">{checking ? <Spinner /> : 'No preview'}</div>}
+              {probe?.thumb ? <img src={probe.thumb} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-ink-faint">{check ? 'No preview' : <Spinner />}</div>}
             </div>
-            <div className="space-y-1 font-mono text-[11px] text-ink-dim">
-              <div className="truncate text-ink" title={file.name}>{file.name}</div>
-              <div>{formatBytes(file.size)}{probe?.duration ? ` · ${formatDuration(probe.duration)}` : ''}{probe?.width ? ` · ${probe.width}×${probe.height}` : ''}</div>
-              {check && <div>container {check.container || '?'} · video {check.video || 'none'} · audio {check.audio || 'none'}</div>}
+            <div className="truncate font-mono text-[11px] text-ink-dim" title={file.name}>
+              {formatBytes(file.size)}{probe?.duration ? ` · ${formatDuration(probe.duration)}` : ''}
             </div>
-            {checking && <div className="flex items-center gap-2 text-xs text-ink-dim"><Spinner /> Checking the tape format…</div>}
-            {check && check.ok && <div className="rounded border border-signal-good/40 bg-signal-good/10 p-2 text-xs text-signal-good">✓ Web-ready: H.264 + AAC</div>}
-            {check?.problems.map(p => <div key={p} className="rounded border border-onair/40 bg-onair/10 p-2 text-xs text-onair">✕ {p}</div>)}
-            {check?.warnings.map(w => <div key={w} className="rounded border border-amber/40 bg-amber/10 p-2 text-xs text-amber">! {w}</div>)}
-            <button type="button" className="text-xs text-ink-dim underline hover:text-ink" onClick={() => { setFile(null); setCheck(null); setProbe(null); setPhase('pick') }}>Choose a different tape</button>
+            <button type="button" className="text-xs text-ink-dim underline hover:text-ink" onClick={reset} disabled={sharing}>Choose a different video</button>
           </div>
 
           <div className="space-y-4">
-            <div>
-              <label className="label" htmlFor="reel-title">Title</label>
-              <input id="reel-title" className="input" required minLength={2} maxLength={90} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-            </div>
-            <div>
-              <label className="label" htmlFor="reel-desc">Liner notes</label>
-              <textarea id="reel-desc" className="input min-h-20" maxLength={600} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Who, what, when, and why is the dog wearing a hat?" />
-            </div>
-            <div>
-              <span className="label">Format tag</span>
-              <div className="flex flex-wrap gap-2">
-                {FORMAT_TAGS.map(t => (
-                  <button type="button" key={t} onClick={() => setForm({ ...form, formatTag: t })}
-                    className={`rounded-md border px-3 py-1.5 font-mono text-xs ${form.formatTag === t ? 'border-amber bg-amber/10 text-amber' : 'border-line text-ink-dim hover:text-ink'}`}>{t}</button>
-                ))}
-              </div>
-            </div>
+            {!check && <div className="flex items-center gap-2 text-sm text-ink-dim"><Spinner /> Checking your video…</div>}
 
-            <div className="rounded-lg border border-line bg-obsidian p-3">
-              <Toggle id="jukebox" tone="cyan" checked={form.jukebox} onChange={v => setForm({ ...form, jukebox: v })}
-                label="24/7 Jukebox Slot" hint="Keeps the reel playable when your laptop is closed, and for viewers on locked-down Wi-Fi." />
-              {form.jukebox && (
-                <div className="mt-3 space-y-3 pl-1">
-                  <div className="flex gap-2">
-                    {[['mirror', 'My HTTPS mirror'], ['simulated', 'Simulated paid slot']].map(([k, l]) => (
-                      <button type="button" key={k} onClick={() => setForm({ ...form, jukeboxKind: k })}
-                        className={`rounded-md border px-3 py-1.5 text-xs ${form.jukeboxKind === k ? 'border-cyan bg-cyan/10 text-cyan' : 'border-line text-ink-dim'}`}>{l}</button>
-                    ))}
-                  </div>
-                  {form.jukeboxKind === 'mirror'
-                    ? (
-                      <div>
-                        <label className="label" htmlFor="ws-url">Web seed URL (ws=)</label>
-                        <input id="ws-url" className="input font-mono" type="url" placeholder="https://files.example.com/my-reel.mp4" value={form.webSeedUrl} onChange={e => setForm({ ...form, webSeedUrl: e.target.value })} />
-                        <p className="mt-1 text-xs text-ink-dim">Must serve the byte-identical file with HTTP range requests and CORS (allow headers: Range, Cache-Control). S3, R2, B2 or any static host works.</p>
-                      </div>
-                      )
-                    : (
-                      <div className="rounded border border-cyan/30 bg-cyan/5 p-3 text-xs text-ink-dim">
-                        <div className="flex items-center justify-between font-mono text-cyan"><span>JUKEBOX SLOT · 1 REEL</span><span>$3.00/mo <span className="text-ink-faint line-through">$4.99</span></span></div>
-                        <p className="mt-1">Billing is simulated: nothing is charged and no file leaves your machine. Simulated slots only broadcast in Demo Signal mode{demoMode ? ' (which is on)' : ''}.</p>
-                      </div>
-                      )}
+            {check && !check.ok && (
+              <div className="rounded-lg border border-onair/40 bg-onair/10 p-4 text-sm">
+                <b className="text-onair">This video can't be shared as it is.</b>
+                <p className="mt-1 text-ink-dim">It needs to be an MP4 file (H.264 video with AAC audio). Most phones and video apps can save or export one: look for "MP4" or "H.264" when you export.</p>
+                <details className="mt-2 text-xs text-ink-faint">
+                  <summary className="cursor-pointer">What's wrong with it?</summary>
+                  <ul className="mt-1 list-disc pl-5">{check.problems.map(p => <li key={p}>{p}</li>)}</ul>
+                </details>
+              </div>
+            )}
+
+            {check?.ok && (
+              <>
+                <div>
+                  <label className="label" htmlFor="reel-title">Title</label>
+                  <input id="reel-title" className="input" maxLength={90} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} disabled={sharing} />
                 </div>
-              )}
-            </div>
+                {!member && (
+                  <div>
+                    <label className="label" htmlFor="your-name">Your name</label>
+                    <input id="your-name" className="input" required minLength={1} maxLength={48} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="So people know who shared it" disabled={sharing} />
+                  </div>
+                )}
+
+                <details className="rounded-lg border border-line bg-obsidian px-3 py-2">
+                  <summary className="cursor-pointer text-sm text-ink-dim">More options</summary>
+                  <div className="mt-3 space-y-4 pb-1">
+                    <div>
+                      <label className="label" htmlFor="reel-desc">Description</label>
+                      <textarea id="reel-desc" className="input min-h-20" maxLength={600} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Who, what, when, and why is the dog wearing a hat?" />
+                    </div>
+                    <div>
+                      <span className="label">Kind of tape</span>
+                      <div className="flex flex-wrap gap-2">
+                        {FORMAT_TAGS.map(t => (
+                          <button type="button" key={t} onClick={() => setForm({ ...form, formatTag: t })}
+                            className={`rounded-md border px-3 py-1.5 font-mono text-xs ${form.formatTag === t ? 'border-amber bg-amber/10 text-amber' : 'border-line text-ink-dim hover:text-ink'}`}>{t}</button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="ws-url">Always-on copy (24/7 Jukebox)</label>
+                      <input id="ws-url" className="input font-mono" type="url" placeholder="https://files.example.com/my-video.mp4" value={form.webSeedUrl} onChange={e => setForm({ ...form, webSeedUrl: e.target.value })} />
+                      <p className="mt-1 text-xs text-ink-dim">Optional. If the same file is also online somewhere (S3, R2, any web host), paste its link and the video keeps playing even when your computer is off.</p>
+                    </div>
+                  </div>
+                </details>
+              </>
+            )}
 
             {error && <div data-testid="drop-error" className="rounded border border-onair/40 bg-onair/10 p-2 text-sm text-onair">{error}</div>}
-            <div className="flex items-center gap-3">
-              <button className="btn-amber" disabled={!check?.ok || phase === 'spinning'}>
-                {phase === 'spinning' ? <><Spinner /> Threading the tape…</> : '◎ Spin the Reel'}
+
+            {check?.ok && (
+              <button className="btn-amber w-full py-3 text-base" disabled={sharing}>
+                {sharing ? <><Spinner /> Getting it ready…</> : 'Share it'}
               </button>
-              <span className="text-xs text-ink-dim">{phase === 'spinning' ? 'Fingerprinting chunks in your browser. Big tapes take a minute.' : 'Nothing is uploaded: only the title, tags and the tape label.'}</span>
-            </div>
+            )}
           </div>
         </form>
       )}

@@ -1,6 +1,6 @@
 # SeedBoxSocial
 
-A retro public-access TV channel and home-video sharing club. Members "drop a reel" straight from their browser, other members' browsers become **Live Boxes** that pass chunks along, and a three-tier connection waterfall keeps playback working from home Wi-Fi all the way down to a hotel captive portal.
+A retro public-access TV channel and home-video sharing club. Members share home videos straight from their browser, other members' browsers become **Live Boxes** that pass chunks along, and a three-tier connection waterfall keeps playback working from home Wi-Fi all the way down to a hotel captive portal.
 
 Everything runs in Docker. Nothing needs to be installed on the host besides Docker itself: builds, databases, tests, even git and ffmpeg run in containers.
 
@@ -20,57 +20,42 @@ Everything runs in Docker. Nothing needs to be installed on the host besides Doc
 
 ## 1. Using the site
 
-### The big idea
+The site is designed to need no instructions. This section is for whoever runs it.
 
-Videos are not uploaded to the server. When you drop a reel, your browser fingerprints the file and keeps it in the open tab. Viewers' browsers pull chunks straight from yours (and from each other), so **a reel plays only while at least one browser that has it is online**, unless the reel has a 24/7 Jukebox Slot.
+### How it works, in one paragraph
 
-| Term | Meaning |
-|---|---|
-| **Live Box / Active Deck** | A browser tab that has a reel loaded and is sharing it |
-| **Spinning the Reel** | Sharing chunks of a reel with other members |
-| **Dead Air / Box Offline** | Nobody who has the reel is online right now |
-| **24/7 Jukebox Slot** | An always-on HTTPS copy of the file, so the reel plays even when no Live Box is online |
+Videos are never uploaded. When you share a video, it plays from **your computer** to everyone who opens the link, and every viewer's browser helps pass it on while their tab is open. So a video plays while at least one person who has it is online, unless it has an always-on copy (the 24/7 Jukebox).
 
-### Get a member card
+### Share a video
 
-Click **Get a Member Card** (top right), pick a handle (3 to 24 letters, numbers or underscores) and an optional display name. There are no passwords or emails: the card lives in that browser's storage.
+1. Click **＋ Share a video** (top right, or the big button on the home page).
+2. Choose a video, or drag it in. The site checks it right away. It must be an MP4 (H.264 video with AAC audio); if it isn't, the site says so in plain words. See [Converting a video](#converting-a-video-that-gets-rejected).
+3. The title is filled in from the file name. The first time you share, type **your name**. That's your membership: there are no accounts, passwords or emails.
+4. Click **Share it**. The link is copied to your clipboard automatically. Send it to anyone.
+5. **Keep that tab open.** Your computer is what plays the video for people. The top bar shows "Sharing N videos" while it's working.
 
-> Your card is tied to that one browser. Clearing site data or using a different browser means getting a new card with a new handle, because handles cannot be reused. Your old reels stay listed under the old handle.
+**More options** (folded away in the share window, all optional): a description, the kind of tape (VHS Rip, MiniDV, Camcorder, Home Movie), and an **always-on copy**: an `https://` link to the identical file hosted somewhere (S3, R2, any web host), so the video keeps playing when your computer is off. See [Jukebox mirrors](#jukebox-mirrors).
 
-### Watch a reel
+### Watch a video
 
-1. The **Broadcast Guide** (home page) lists every reel with its live signal: `4 Live Boxes · Strong Signal`, or `0 Boxes · Off-Air`.
-2. Click a reel to open its **Deck**. The screen shows `TUNING_` while it finds Live Boxes, then plays.
-3. The **telemetry bar** under the player shows how the video is reaching you:
-   * **Home Direct P2P**: straight from another member's browser.
-   * **Cafe TLS Relay (Port 443)**: through the encrypted relay, because your Wi-Fi blocks direct connections.
-   * **Jukebox HTTPS Stream**: from the reel's 24/7 Jukebox copy.
-   * It also shows connected boxes, download and upload speed, and progress.
-4. **Keep Box Spinning**: turn it on to keep sharing the reel from your tab after you leave the Deck page. It stops when you close the tab.
-5. Player controls: **Tracking** (the retro "auto-adjust" gag), **Scanlines**, **CRT** bezel on/off, and fullscreen. Keyboard: `space` play/pause, `t` tracking, `f` fullscreen.
+Click any video on the home page, or open a link someone sent. It starts playing by itself (muted, as browsers require; tap **Tap for sound**). One line under the player says how it's reaching you, for example "Playing straight from 2 people's computers". **Connection details** underneath shows the technical numbers for the curious.
 
-If nobody has the reel loaded and it has no Jukebox, after about 9 seconds you get SMPTE color bars and *Technical Difficulties*. Click **Ping Creator to Spin Up**: the creator sees a ringing phone on their profile next time they visit.
+While your tab is open you automatically help share the videos you watched (the last 3), which makes them faster for everyone.
 
-### Share your own video (Drop a Reel)
+If nobody who has the video is online, you get SMPTE color bars and *Technical Difficulties*. The person who shared it is notified automatically, and the video starts playing by itself if they come back while the page is open.
 
-1. Click **⏏ Drop a Reel** and drag in an MP4, or click to browse.
-2. The browser checks the file. It must be **MP4 with H.264 video and AAC audio**; anything else is rejected with the reason. See [Converting a video](#converting-a-video-that-gets-rejected) if yours is rejected.
-3. Fill in the title, the liner notes and a format tag (*VHS Rip*, *MiniDV*, *Camcorder*, *Home Movie*…).
-4. Optional **24/7 Jukebox Slot**:
-   * **My HTTPS mirror**: paste an `https://` link to the **byte-identical** file hosted somewhere (S3, R2, B2, any static host). It must allow range requests and CORS; see [Jukebox mirrors](#jukebox-mirrors).
-   * **Simulated paid slot**: for demos only. Nothing is charged, and it only plays in Demo Signal mode.
-5. Click **◎ Spin the Reel**. The browser fingerprints the file (big files take a minute), and only the title, tags and the small "tape label" go to the server.
-6. The **On Air** panel shows connected viewer decks and upload speed. Use **Copy watch link** to share it.
+### When your videos go offline
 
-**Keep that tab open.** It is the reel's first Live Box. Closing the panel is fine ("Close (keeps spinning)"), but closing the tab or the browser takes the reel off the air unless a viewer is still spinning it or it has a Jukebox mirror.
+Closing the tab (or restarting the computer) takes your videos off the air. The next time you open the site, a yellow bar says which of your videos are offline:
 
-### Bring a reel back on the air
+* In **Chrome and Edge**, the site remembers which files they were. It puts them back online automatically if the browser still allows it, otherwise **Put them back online** asks once for permission.
+* In other browsers, **Put them back online** opens the file picker: choose the same video files and the site matches them up. A renamed copy is fine, but it must be the same video, not a re-export.
 
-After a restart or a closed tab, open your profile (your handle, top right). Each of your reels has **Spin Up (load the tape)**: choose the **same original file, with the same file name** and the reel is live again. A renamed file, a re-exported copy or a different file will not match. **Pull off air** removes a reel from the guide.
+**My videos** (top right) lists everything you've shared, with **Put back online** and **Remove** for each one, and your Share Ratio badge.
 
-### Profile and Share Ratio
+### Share Ratio badges
 
-Your profile shows your badge and your **Share Ratio**: bytes you shared divided by bytes you received. Creators' own uploads count as shared; the copy of their own file does not count as received.
+Your Share Ratio is what you shared divided by what you watched. Your own videos count as shared.
 
 | Badge | Share Ratio |
 |---|---|
@@ -80,14 +65,15 @@ Your profile shows your badge and your **Share Ratio**: bytes you shared divided
 | Neighborhood Jukebox | 1.5 to 4 |
 | Public Access Legend | 4 or more |
 
-### Signal Check and Demo Signal
+### Hidden extras
 
-* The chip in the header (**Open Wi-Fi**, **Restricted Wi-Fi**, **Locked-Down Wi-Fi**) is the result of the network self-test that runs when the page loads. Click it, or **Signal Check**, for the details of each probe.
-* **Demo Signal** (header toggle) simulates Live Boxes, telemetry and four network scenarios (Home Wi-Fi, Cafe Wi-Fi, Airport Captive Portal, Nobody Home) with a generated test-card broadcast. It is for showing the UI without real peers. Turn it **off** to watch real reels.
+* **Signal check:** `/signal-check` (also linked under Connection details) tests STUN, the relay and the signal socket from your browser and says what kind of Wi-Fi you're on.
+* **Demo mode:** open any page with `?demo=1` to show the site with simulated videos and connections (a bar at the top lets you pick Home Wi-Fi, Cafe Wi-Fi, Airport Captive Portal or Nobody Home). `?demo=0`, or **Exit demo** in that bar, turns it off.
+* Press **T** while watching for the retro "tracking auto-adjust".
 
 ### Browser support
 
-Current Chrome, Edge, Firefox and Safari. On browsers that can't stream progressively, the deck downloads the whole reel first and then plays it. Very large files (several GB) are held in the creator's memory, so a Jukebox mirror is better for those.
+Current Chrome, Edge, Firefox and Safari. On browsers that can't play a video while it loads, the whole video loads first. Very large files (several GB) are held in the sharer's memory, so an always-on copy is better for those.
 
 ---
 
@@ -144,7 +130,7 @@ The containers restart automatically, including after a reboot once Docker is ru
 
 ### Try it from two devices
 
-1. On device A, get a member card and drop a small MP4 (a 10 to 30 second clip is ideal).
+1. On device A, click **Share a video**, choose a small MP4 (a 10 to 30 second clip is ideal), type a name and click **Share it**. The link is copied for you.
 2. Copy the watch link and open it on device B (a phone on the same Wi-Fi, or one on mobile data).
 3. Device B should play within a few seconds, with the route badge showing **Home Direct P2P**.
 
@@ -241,7 +227,7 @@ docker compose -f docker-compose.dev.yml up --build
 
 Source folders are mounted into the containers, so edits to `apps/web/src`, `services/api/src` and `services/signal/src` reload automatically. Changes to a `package.json` need `--build`.
 
-To see real P2P locally: turn Demo Signal off, get a member card, drop an MP4, then open the watch link in a second browser or a private window.
+To see real P2P locally: share an MP4, then open the link in a second browser or a private window. (Demo mode is off unless you open a page with `?demo=1`.)
 
 Optional local TURN relay, for testing the Cafe tier:
 
@@ -282,7 +268,7 @@ The e2e suite generates two fresh H.264/AAC test reels with ffmpeg, then checks:
 1. **Tier 1**: a creator deck drops a reel and a second deck streams it over a direct WebRTC connection (badge *Home Direct P2P*).
 2. **Tier 2**: the browser gets a relay allocation with the API's time-limited credentials (runs when the `relay` profile is up).
 3. **Tier 3**: the creator closes their tab and a viewer still plays the reel from an HTTP mirror (badge *Jukebox HTTPS Stream*).
-4. **Dead Air**: a reel with no boxes and no Jukebox shows SMPTE bars and *Ping Creator to Spin Up*.
+4. **Dead Air**: a reel with no boxes and no Jukebox shows SMPTE bars and pings the creator automatically.
 
 Network-safe naming check (titles, meta tags, routes, built asset names, hostnames):
 
@@ -294,7 +280,7 @@ docker compose -f docker-compose.dev.yml run --rm --no-deps -v "$PWD:/repo:ro" -
 
 ## 6. Troubleshooting
 
-Start with `docker compose ps` and `docker compose logs -f <service>`, and the **Signal Check** page in the browser.
+Start with `docker compose ps` and `docker compose logs -f <service>`, and the `/signal-check` page in the browser.
 
 ### Starting up
 
@@ -320,14 +306,14 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the *
 
 | Symptom | Fix |
 |---|---|
-| Stuck on `TUNING_` forever | Usually the signal hostname. Open Signal Check: if **WSS signal** fails, check the second tunnel hostname exists and points to `web:80`, and that `SIGNAL_DOMAIN` in `.env` matches it. Run `docker compose logs signal`. |
-| Signal Check: WSS fails with origin errors | `SIGNAL_ALLOWED_ORIGINS` doesn't match the app URL. Leave it commented out (it defaults to `https://APP_DOMAIN`), or include the exact origin. |
-| Dead Air on a reel you just dropped | The creator tab was closed or reloaded. Go to your profile → **Spin Up (load the tape)** with the same original file. |
-| **Spin Up** says "That is a different tape" | It must be the exact same file with the same file name. A renamed file, a re-export or a copy from a phone's gallery (often re-encoded) won't match. Rename it back if you renamed it. |
+| Stuck on "Connecting…" / `TUNING IN_` forever | Usually the signal hostname. Open `/signal-check`: if **WSS signal** fails, check the second tunnel hostname exists and points to `web:80`, and that `SIGNAL_DOMAIN` in `.env` matches it. Run `docker compose logs signal`. |
+| `/signal-check`: WSS fails with origin errors | `SIGNAL_ALLOWED_ORIGINS` doesn't match the app URL. Leave it commented out (it defaults to `https://APP_DOMAIN`), or include the exact origin. |
+| Dead Air on a video you just shared | The tab you shared it from was closed or reloaded. Open the site again: the yellow bar at the top puts it back online. |
+| "That isn't the same video" when putting it back online | It must be the same file you shared. A renamed copy is fine, but a re-export or a copy from a phone's gallery (often re-encoded) won't match. |
 | Dropping a file shows ✕ errors | Not H.264/AAC MP4. Convert it (see [Converting a video](#converting-a-video-that-gets-rejected)). |
 | "That exact reel is already in the listings" | Someone already dropped that exact file. Find it in the guide and watch or spin that one. |
 | Plays at home, but not on cafe, hotel or campus Wi-Fi | That Wi-Fi blocks direct connections. Without a relay (the default behind a Cloudflare Tunnel) only reels with a Jukebox mirror play there. See [The relay tier](#the-relay-tier-behind-a-tunnel). |
-| Real reels show fake test-card video | Demo Signal is on. Turn it off in the header. |
+| Real videos show a fake test-card picture | Demo mode is on. Click **Exit demo** in the bar at the top, or open the site with `?demo=0`. |
 | Jukebox reel won't play from the mirror | Check the mirror URL is `https://`, serves the identical file, supports range requests, and sends the CORS headers in [Jukebox mirrors](#jukebox-mirrors), including `Cache-Control` in the allowed headers. |
 | Video plays, but the badge says "unknown" for a moment | Normal at the start; the route is detected within a few seconds of the first connection. |
 
@@ -335,8 +321,7 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the *
 
 | Symptom | Fix |
 |---|---|
-| "That handle is already on the dial" | The handle is taken. Pick another. |
-| My member card is gone | Browser data was cleared, or you're in another browser or private window. Cards can't be recovered; get a new one. |
+| "My videos" is gone / it asks for my name again | Your membership lives in that browser. Browser data was cleared, or you're in another browser or private window. It can't be recovered. Share again under your name; the old copies stay listed under the old membership. |
 | Share Ratio didn't change | Byte counts update with each heartbeat (every 15 s) while a deck is open. |
 
 ---
@@ -354,7 +339,7 @@ A few details make the waterfall work in practice:
 * **Signaling** happens over one `wss://` socket on 443 (the signal hostname).
 * **Tape labels.** When a creator drops a reel, the browser fingerprints it locally and the API stores only the small piece index (the "tape label", verified against the info hash). Viewers load it from `/api/reels/:slug/tape-label`, so they can start pulling from a Jukebox mirror right away, even with zero peers online. No video bytes ever touch the API.
 * **Route badge.** The deck reads `RTCPeerConnection.getStats()` for each connected peer (relay vs direct candidate pair) and checks for web-seed connections, then shows what is *actually* carrying chunks. It re-checks a few seconds after each new connection, so even a fast transfer gets the right badge.
-* **Network self-test.** On load the app calls `/api/network-check` (probe targets plus fresh relay credentials) and probes STUN (including a symmetric-NAT check), TURN on 443, and the WSS socket from the browser. The header chip and the **Signal Check** page show the verdict.
+* **Network self-test.** On load the app calls `/api/network-check` (probe targets plus fresh relay credentials) and probes STUN (including a symmetric-NAT check), TURN on 443, and the WSS socket from the browser. The `/signal-check` page shows the verdict.
 * **Live boxes.** Every deck heartbeats `/api/boxes/heartbeat` every 15s with its route and byte counters. A box drops out after 45s of silence, and the counters feed each member's Share Ratio.
 
 ### The relay tier behind a tunnel
@@ -426,7 +411,7 @@ seedboxsocial/
 │   ├── src/lib/networkCheck.js  STUN / TURN-443 / WSS self-test + tier classifier
 │   ├── src/lib/mp4Inspect.js In-browser MP4 (H.264/AAC) validator
 │   ├── src/lib/demo.js       Demo / Simulated Signal Mode
-│   ├── src/components/       CRT player, telemetry bar, SMPTE dead air, Drop a Reel…
+│   ├── src/components/       CRT player, telemetry bar, SMPTE dead air, Share a video…
 │   └── src/pages/            Broadcast Guide, Deck, Profile, Signal Check
 ├── services/api/             Express 5 + SQLite (node:sqlite) metadata API
 │   ├── src/schema.sql        Database schema
@@ -460,7 +445,7 @@ seedboxsocial/
 | `TURN_TTL_SECONDS` | `21600` | Lifetime of relay credentials |
 | `BOX_TTL_SECONDS` | `45` | A box missing heartbeats this long is offline |
 | `SEED_DEMO` | `true` | Add the demo listings to an empty database |
-| `VITE_DEFAULT_DEMO` | `false` | Start new visitors in Demo Signal mode (needs `--build`) |
+| `VITE_DEFAULT_DEMO` | `false` | `true` starts new visitors in demo mode (needs `--build`). Anyone can also use `?demo=1` / `?demo=0` |
 | `RELAY_DOMAIN`, `ACME_EMAIL`, `PUBLIC_IP`, `TURN_MIN_PORT`, `TURN_MAX_PORT` | | Own-IP deployment only |
 
 After changing `.env`, run `docker compose up -d` (add `--build` for `VITE_DEFAULT_DEMO`).
@@ -472,8 +457,8 @@ After changing `.env`, run `docker compose up -d` (add `--build` for `VITE_DEFAU
 | GET | `/api/health` | Liveness |
 | GET | `/api/network-check` | Probe targets + ICE servers with fresh relay credentials |
 | GET | `/api/turn-credentials` | Time-limited TURN username/credential |
-| POST | `/api/members` | Get a member card `{handle, displayName}` → `{member, token}` |
-| GET | `/api/me` | Your card + pending "spin up" pings |
+| POST | `/api/members` | Create a membership `{handle, displayName}` → `{member, token}` (the site does this on first share) |
+| GET | `/api/me` | Your membership + pending "please put it back" pings |
 | POST | `/api/me/spin-requests/ack` | Dismiss pings |
 | GET | `/api/members/:handle` | Profile, badge, share ratio, reels |
 | GET | `/api/reels` | Broadcast Guide listing with live signal |
@@ -481,7 +466,7 @@ After changing `.env`, run `docker compose up -d` (add `--build` for `VITE_DEFAU
 | GET | `/api/reels/:slug/tape-label` | Piece index (binary) |
 | POST | `/api/reels` | Publish reel metadata (auth) |
 | DELETE | `/api/reels/:id` | Pull a reel off the air (creator) |
-| POST | `/api/reels/:id/spin-requests` | Ping Creator to Spin Up |
+| POST | `/api/reels/:id/spin-requests` | Tell the creator someone hit Dead Air (sent automatically) |
 | POST | `/api/boxes/heartbeat` | Live box heartbeat `{reelId, role, route, upBytes, downBytes}` |
 | POST | `/api/boxes/sign-off` | Box leaving (sendBeacon) |
 

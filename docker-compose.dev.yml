@@ -105,6 +105,9 @@ services:
         ffmpeg -loglevel error -y -f lavfi -i smptebars=size=640x360:rate=30 -f lavfi -i sine=frequency=660:sample_rate=44100
         -t 20 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart
         -metadata comment="seedboxsocial e2e b $$RUN" /fixtures/test-reel-b.mp4 &&
+        ffmpeg -loglevel error -y -f lavfi -i testsrc=size=640x360:rate=30 -f lavfi -i sine=frequency=550:sample_rate=44100
+        -t 10 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart
+        -metadata comment="seedboxsocial e2e c $$RUN" /fixtures/test-reel-c.mp4 &&
         ls -la /fixtures
     volumes:
       - e2e_fixtures:/fixtures

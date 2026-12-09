@@ -1,8 +1,6 @@
-import { Link, NavLink } from 'react-router'
+import { Link } from 'react-router'
 import { useApp } from '../state/AppState.jsx'
-import { NETWORK_INFO } from '../lib/networkCheck.js'
 import { SCENARIOS } from '../lib/demo.js'
-import { Toggle, toneClass } from './ui.jsx'
 
 export function Logo () {
   return (
@@ -24,71 +22,44 @@ export function Logo () {
   )
 }
 
-function NetworkChip () {
-  const { network } = useApp()
-  const info = NETWORK_INFO[network.kind] || NETWORK_INFO.error
-  const tone = { home: 'good', cafe: 'amber', locked: 'cyan', checking: 'dim', error: 'off' }[network.kind]
-  return (
-    <Link to="/signal-check" className={`chip ${toneClass(tone)} hover:brightness-125`} title={info.blurb}>
-      <span className={`h-1.5 w-1.5 rounded-full bg-current ${network.kind === 'checking' ? 'animate-blink' : ''}`} />
-      {info.label}{network.simulated ? ' · SIM' : ''}
-    </Link>
-  )
-}
-
 export default function Header () {
-  const { demoMode, setDemoMode, scenario, setScenario, member, setDropOpen, setJoinOpen, boxes, spinRequests } = useApp()
-  const spinning = boxes.length
-  const navCls = ({ isActive }) => `rounded-md px-3 py-1.5 text-sm font-medium transition ${isActive ? 'bg-slate-raised text-ink' : 'text-ink-dim hover:text-ink'}`
-  const pending = spinRequests.reduce((n, r) => n + r.requests, 0)
+  const { demoMode, setDemoMode, scenario, setScenario, member, setDropOpen, boxes } = useApp()
+  const sharing = boxes.length
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-obsidian/85 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
         <Logo />
-        <nav className="flex items-center gap-1">
-          <NavLink to="/" end className={navCls}>Broadcast Guide</NavLink>
-          <NavLink to="/signal-check" className={navCls}>Signal Check</NavLink>
-        </nav>
-
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <NetworkChip />
-          <div className="flex items-center gap-2 rounded-lg border border-line bg-slate-card px-2.5 py-1">
-            <Toggle id="demo-toggle" size="sm" tone="cyan" checked={demoMode} onChange={setDemoMode} />
-            <span className="font-mono text-[11px] uppercase tracking-wider text-ink-dim">Demo Signal</span>
-            {demoMode && (
-              <select
-                aria-label="Simulated network"
-                value={scenario}
-                onChange={e => setScenario(e.target.value)}
-                className="rounded border border-line bg-obsidian px-1.5 py-0.5 font-mono text-[11px] text-cyan"
-              >
-                {Object.entries(SCENARIOS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
-              </select>
-            )}
-          </div>
-          {spinning > 0 && (
-            <span className="chip border-amber/40 bg-amber/10 text-amber" title="Reels loaded in this tab and sharing chunks">
-              <span className="inline-block animate-reel">◎</span> {spinning} spinning
+        <div className="ml-auto flex items-center gap-3">
+          {sharing > 0 && (
+            <span className="hidden items-center gap-1.5 text-xs text-ink-dim sm:flex" title="Videos this tab is helping to share. Keep the tab open to keep sharing.">
+              <span className="h-2 w-2 animate-blink rounded-full bg-signal-good" />
+              Sharing {sharing} {sharing === 1 ? 'video' : 'videos'}
             </span>
           )}
-          <button className="btn-amber" onClick={() => (member ? setDropOpen(true) : setJoinOpen(true))}>
-            <span aria-hidden>⏏</span> Drop a Reel
+          <button className="btn-amber" onClick={() => setDropOpen(true)}>
+            <span aria-hidden>＋</span> Share a video
           </button>
-          {member
-            ? (
-              <Link to={`/member/${member.handle}`} className="relative flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:border-ink-faint">
-                <span className="grid h-6 w-6 place-items-center rounded bg-cyan/15 font-mono text-xs font-bold text-cyan">{member.handle[0].toUpperCase()}</span>
-                <span className="hidden sm:inline">@{member.handle}</span>
-                {pending > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-onair px-1 font-mono text-[10px] font-bold text-white">{pending}</span>}
-              </Link>
-              )
-            : <button className="btn-ghost" onClick={() => setJoinOpen(true)}>Get a Member Card</button>}
+          {member && (
+            <Link to={`/member/${member.handle}`} className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm hover:border-ink-faint" title="Your videos">
+              <span className="grid h-6 w-6 place-items-center rounded bg-cyan/15 font-mono text-xs font-bold text-cyan">{(member.displayName || member.handle)[0].toUpperCase()}</span>
+              <span className="hidden sm:inline">My videos</span>
+            </Link>
+          )}
         </div>
       </div>
       {demoMode && (
-        <div className="border-t border-cyan/20 bg-cyan/5 px-4 py-1 text-center font-mono text-[11px] text-cyan">
-          DEMO / SIMULATED SIGNAL MODE · {SCENARIOS[scenario]?.label.toUpperCase()} · {SCENARIOS[scenario]?.blurb} Turn it off to use real decks.
+        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-cyan/20 bg-cyan/5 px-4 py-1 font-mono text-[11px] text-cyan">
+          <span>DEMO MODE · simulated videos and connections ·</span>
+          <select
+            aria-label="Simulated network"
+            value={scenario}
+            onChange={e => setScenario(e.target.value)}
+            className="rounded border border-line bg-obsidian px-1.5 py-0.5 text-[11px] text-cyan"
+          >
+            {Object.entries(SCENARIOS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+          </select>
+          <button className="underline hover:text-ink" onClick={() => setDemoMode(false)}>Exit demo</button>
         </div>
       )}
     </header>

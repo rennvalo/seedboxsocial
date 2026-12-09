@@ -18,8 +18,10 @@ const TRACKING_QUIPS = [
 export default function CrtPlayer ({ videoRef, overlay, simDuration, onSimPlay, onSimPause, buffered = 0, label, autoStart = 0, controls = true }) {
   const { notify } = useApp()
   const wrapRef = useRef(null)
-  const [crt, setCrt] = useState(() => localStorage.getItem('sbs.crt') !== 'off')
-  const [scan, setScan] = useState(() => localStorage.getItem('sbs.scan') !== 'off')
+  // The retro TV look is always on; there are no display settings to fiddle with.
+  // (Hidden extra: press T for the "tracking auto-adjust".)
+  const crt = true
+  const scan = true
   const [tracking, setTracking] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
@@ -30,8 +32,6 @@ export default function CrtPlayer ({ videoRef, overlay, simDuration, onSimPlay, 
   const sim = !!simDuration
   const simClock = useRef({ base: 0, startedAt: null })
 
-  useEffect(() => { localStorage.setItem('sbs.crt', crt ? 'on' : 'off') }, [crt])
-  useEffect(() => { localStorage.setItem('sbs.scan', scan ? 'on' : 'off') }, [scan])
 
   // Wire up <video> events.
   useEffect(() => {
@@ -177,6 +177,11 @@ export default function CrtPlayer ({ videoRef, overlay, simDuration, onSimPlay, 
       {scan && <div className="scanlines" />}
       {tracking && <div className="tracking-noise" />}
       {overlay && <div className="absolute inset-0 z-[6]">{overlay}</div>}
+      {muted && playing && controls && (
+        <button onClick={toggleMute} className="absolute left-4 top-3 z-[9] rounded-md bg-black/75 px-3 py-1.5 text-sm text-white hover:bg-amber hover:text-obsidian">
+          🔇 Tap for sound
+        </button>
+      )}
       {label && (
         <div className="pointer-events-none absolute right-4 top-3 z-[7] font-mono text-xs font-bold tracking-wider text-white/80 drop-shadow">
           {label}
@@ -208,15 +213,6 @@ export default function CrtPlayer ({ videoRef, overlay, simDuration, onSimPlay, 
           <button onClick={toggleMute} className="ml-1 hover:text-amber" aria-label={muted ? 'Unmute' : 'Mute'}>{muted || volume === 0 ? '🔇' : '🔊'}</button>
           <input aria-label="Volume" type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} onChange={e => setVol(Number(e.target.value))} className="hidden w-20 accent-amber sm:block" />
           <div className="ml-auto flex items-center gap-1.5">
-            <button onClick={doTracking} className={`rounded border px-2 py-1 uppercase tracking-wider ${tracking ? 'border-amber text-amber' : 'border-white/20 hover:border-amber hover:text-amber'}`} title="Tracking / Auto-Adjust (T)">
-              {tracking ? 'Adjusting…' : 'Tracking'}
-            </button>
-            <button onClick={() => setScan(!scan)} className={`rounded border px-2 py-1 uppercase tracking-wider ${scan ? 'border-cyan text-cyan' : 'border-white/20 text-ink-dim'}`} title="Scanline overlay">
-              Scan
-            </button>
-            <button onClick={() => setCrt(!crt)} className={`rounded border px-2 py-1 uppercase tracking-wider ${crt ? 'border-cyan text-cyan' : 'border-white/20 text-ink-dim'}`} title="CRT bezel">
-              CRT
-            </button>
             <button onClick={fullscreen} className="rounded border border-white/20 px-2 py-1 hover:border-ink" aria-label="Fullscreen">⛶</button>
           </div>
         </div>
