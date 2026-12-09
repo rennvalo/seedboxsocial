@@ -18,9 +18,10 @@ const env = process.env
 const PORT = Number(env.PORT || 4100)
 const ALLOWED_ORIGINS = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
 const ANNOUNCE_INTERVAL_MS = Number(env.ANNOUNCE_INTERVAL_MS || 60_000)
-const MAX_SWARMS = Number(env.MAX_SWARMS || 50_000)
+const PING_INTERVAL_MS = Number(env.PING_INTERVAL_MS || 30_000)
+const MAX_SWARMS =Number(env.MAX_SWARMS || 50_000)
 
-export function createSignalServer ({ allowedOrigins = ALLOWED_ORIGINS, interval = ANNOUNCE_INTERVAL_MS } = {}) {
+export function createSignalServer ({ allowedOrigins = ALLOWED_ORIGINS, interval = ANNOUNCE_INTERVAL_MS, pingInterval = PING_INTERVAL_MS } = {}) {
   const server = new Server({
     udp: false,
     http: false,
@@ -54,6 +55,31 @@ export function createSignalServer ({ allowedOrigins = ALLOWED_ORIGINS, interval
       res.end(JSON.stringify({ ok: true, service: 'seedboxsocial-signal', reels: swarms.length, activeDecks: decks }))
     }
   })
+
+  // Keepalive. Proxies (Cloudflare closes WebSockets idle for 100s) and
+  // browsers (background tabs throttle timers, so announces can come late)
+  // both let quiet sockets die. A server-side ping every 30s keeps a creator's
+  // background tab reachable, and sockets that miss a pong are dropped, so
+  // viewers are not handed offers for decks that are gone.
+  // (The library turns off the ws client list, so track sockets here.)
+  const sockets = new Set()
+  const pingTimer = setInterval(() => {
+    for (const socket of sockets) {
+      if (socket.sbsAlive === false) { sockets.delete(socket); socket.terminate(); continue }
+      socket.sbsAlive = false
+      try { socket.ping() } catch {}
+    }
+  }, pingInterval)
+  pingTimer.unref()
+  server.ws?.on('connection', socket => {
+    socket.sbsAlive = true
+    sockets.add(socket)
+    socket.on('pong', () => { socket.sbsAlive = true })
+    socket.on('close', () => sockets.delete(socket))
+  })
+  server.openSockets = () => sockets.size
+  const close = server.close.bind(server)
+  server.close = cb => { clearInterval(pingTimer); return close(cb) }
 
   server.on('error', err => console.error('[signal] error:', err.message))
   server.on('warning', err => console.warn('[signal] warning:', err.message))

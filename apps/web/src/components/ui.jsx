@@ -47,7 +47,7 @@ export function RouteBadge ({ route, size = 'md', pulse = true }) {
   const info = ROUTE_INFO[route] || ROUTE_INFO.unknown
   const icon = { 'home-p2p': '⇄', 'cafe-relay': '⛨', 'jukebox-https': '♫', 'dead-air': '▦', unknown: '◌' }[route] || '◌'
   return (
-    <span className={`chip ${toneClass(info.tone)} ${size === 'lg' ? 'px-3 py-1 text-xs' : ''}`} title={info.detail}>
+    <span data-testid="route-badge" data-route={route} className={`chip ${toneClass(info.tone)} ${size === 'lg' ? 'px-3 py-1 text-xs' : ''}`} title={info.detail}>
       {pulse && route !== 'dead-air' && route !== 'unknown' && (
         <span className="relative flex h-2 w-2">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-50" />

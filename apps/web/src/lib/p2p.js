@@ -135,7 +135,9 @@ export async function detectRoute (torrent) {
   if (!torrent) return out
   try {
     for (const w of torrent.wires || []) if (w.type === 'webSeed') out.webSeeds++
-    const peers = Object.values(torrent._peers || {})
+    // The engine keeps its peers in a Map (an object in older versions).
+    const all = torrent._peers
+    const peers = all instanceof Map ? [...all.values()] : Object.values(all || {})
     await Promise.all(peers.map(async p => {
       const pc = p?.conn?._pc
       if (p.type !== 'webrtc' || !p.connected || !pc) return

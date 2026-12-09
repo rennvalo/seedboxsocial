@@ -71,3 +71,29 @@ test('introduces two decks: offer forwarded, answer returned', async () => {
   assert.equal(h.activeDecks, 2)
   a.ws.close(); b.ws.close()
 })
+
+test('keepalive: pings live sockets, drops sockets that stop answering', { timeout: 10_000 }, async () => {
+  const s = createSignalServer({ allowedOrigins: [], pingInterval: 100 })
+  await new Promise(resolve => s.listen(0, '127.0.0.1', resolve))
+  const url = `ws://127.0.0.1:${s.http.address().port}`
+  try {
+    const alive = new WebSocket(url)
+    const dead = new WebSocket(url)
+    await Promise.all([alive, dead].map(ws => new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject) })))
+    let pings = 0
+    alive.on('ping', () => { pings++ })
+    // A frozen deck: it stops reading, so it never answers a ping.
+    dead._socket.pause()
+    const deadGone = new Promise(resolve => {
+      const t = setInterval(() => { if (s.openSockets() === 1) { clearInterval(t); resolve() } }, 20)
+    })
+    await deadGone
+    dead.terminate()
+    await new Promise(resolve => setTimeout(resolve, 350))
+    assert.ok(pings >= 2, `live socket got ${pings} pings`)
+    assert.equal(alive.readyState, WebSocket.OPEN)
+    alive.close()
+  } finally {
+    await new Promise(resolve => s.close(resolve))
+  }
+})

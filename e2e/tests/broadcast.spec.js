@@ -88,7 +88,8 @@ test('Tier 1: creator spins a reel, a second deck streams it directly', async ({
 
     await viewer.page.goto(watch)
     await expect.poll(() => videoTime(viewer.page), { timeout: 60_000 }).toBeGreaterThan(1)
-    await expect(viewer.page.getByText('Home Direct P2P')).toBeVisible({ timeout: 40_000 })
+    // The telemetry bar's badge, not the "how this reel reaches you" legend.
+    await expect(viewer.page.getByTestId('route-badge').first()).toHaveAttribute('data-route', 'home-p2p', { timeout: 40_000 })
 
     // Creator's On Air panel sees the viewer deck connect.
     await expect(creator.page.getByText(/deck-[0-9a-f]{4,}/)).toBeVisible({ timeout: 30_000 })
@@ -117,7 +118,7 @@ test('Tier 3: with the creator offline, a Jukebox mirror keeps the reel on air',
     }
     await viewer.page.goto(watch)
     await expect.poll(() => videoTime(viewer.page), { timeout: 60_000 }).toBeGreaterThan(1)
-    await expect(viewer.page.getByText('Jukebox HTTPS Stream')).toBeVisible({ timeout: 40_000 })
+    await expect(viewer.page.getByTestId('route-badge').first()).toHaveAttribute('data-route', 'jukebox-https', { timeout: 40_000 })
     await viewer.context.close()
   } finally {
     mirror.close()

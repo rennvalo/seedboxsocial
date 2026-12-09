@@ -49,6 +49,11 @@
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 
+	# Pages (index.html) must be re-checked on every visit, or a browser can
+	# keep running an old build after an update.
+	@pages not path /assets/* /deck-worker.js /api/*
+	header @pages Cache-Control "no-cache"
+
 	handle {
 		root * /srv/web
 		try_files {path} /index.html
