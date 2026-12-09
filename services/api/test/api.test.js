@@ -119,6 +119,14 @@ test('member card, drop a reel, heartbeats, spin requests', async () => {
   assert.doesNotMatch(reel.magnetUri, /udp%3A/, 'non-browser announce URLs are dropped')
   assert.match(reel.magnetUri, /ws=https%3A%2F%2Fcdn\.example\.test/)
   assert.equal(reel.signal.offAir, false, 'jukebox keeps it on air')
+  assert.equal(reel.allowSave, true, 'saving is allowed unless the sharer turns it off')
+
+  const noSave = await call('POST', '/api/reels', {
+    title: 'No Save', formatTag: 'VHS Rip', magnetUri: `magnet:?xt=urn:btih:${'2'.repeat(40)}`, allowSave: false
+  })
+  assert.equal(noSave.status, 201, noSave.text)
+  assert.equal(noSave.json.reel.allowSave, false)
+  assert.equal((await call('DELETE', `/api/reels/${noSave.json.reel.id}`)).status, 200)
 
   const insecure = await call('POST', '/api/reels', {
     title: 'Insecure', formatTag: 'VHS Rip', magnetUri: `magnet:?xt=urn:btih:${'1'.repeat(40)}`, jukeboxSlot: 'mirror', webSeedUrl: 'http://x.test/a.mp4'
@@ -140,7 +148,7 @@ test('member card, drop a reel, heartbeats, spin requests', async () => {
   assert.equal(v.json.signal.liveBoxes, 2)
   assert.equal(v.json.signal.routes.cafeRelay, 1)
 
-  // cumulative counters → deltas on the member
+  // cumulative counters â†’ deltas on the member
   await call('POST', '/api/boxes/heartbeat', { reelId: reel.id, clientId: 'creator-tab-1', role: 'creator', route: 'home-p2p', upBytes: 7_000_000, downBytes: 0 })
   const me = await call('GET', '/api/me')
   assert.equal(me.json.member.bytesUp, 7_000_000)

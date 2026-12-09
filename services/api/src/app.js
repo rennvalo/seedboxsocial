@@ -80,8 +80,8 @@ export function createApp ({ db, config }) {
     reelsByCreator: db.prepare(`SELECT r.*, m.handle AS creator_handle, m.display_name AS creator_name, m.bytes_up AS c_up, m.bytes_down AS c_down
                                 FROM reels r JOIN members m ON m.id = r.creator_id WHERE r.creator_id = ? ORDER BY r.created_at DESC`),
     insertReel: db.prepare(`INSERT INTO reels (id, slug, title, description, info_hash, magnet_uri, tape_label, file_name, size_bytes,
-                            duration_sec, format_tag, thumb_data, web_seed_url, jukebox_slot, creator_id, is_demo, created_at)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+                            duration_sec, format_tag, thumb_data, web_seed_url, jukebox_slot, creator_id, is_demo, created_at, allow_save)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     deleteReel: db.prepare('DELETE FROM reels WHERE id = ?'),
     tapeLabel: db.prepare('SELECT tape_label FROM reels WHERE slug = ? OR id = ?'),
     liveBoxes: db.prepare(`SELECT reel_id, COUNT(*) AS boxes, SUM(role = 'creator') AS creators,
@@ -145,6 +145,7 @@ export function createApp ({ db, config }) {
       thumb: r.thumb_data,
       webSeedUrl: r.web_seed_url,
       jukeboxSlot: r.jukebox_slot,
+      allowSave: r.allow_save !== 0,
       isDemo: !!r.is_demo,
       createdAt: r.created_at,
       creator: {
@@ -324,7 +325,7 @@ export function createApp ({ db, config }) {
     let slug = slugify(title, parsed.infoHash)
     if (q.reelBySlug.get(slug, slug)) slug = `${slug}-${randomBytes(2).toString('hex')}`
     q.insertReel.run(id, slug, title, description, parsed.infoHash, magnetUri, tapeLabel, fileName, sizeBytes, durationSec,
-      b.formatTag, thumb, webSeedUrl, jukeboxSlot, m.id, 0, now())
+      b.formatTag, thumb, webSeedUrl, jukeboxSlot, m.id, 0, now(), b.allowSave === false ? 0 : 1)
     const r = q.reelBySlug.get(id, id)
     res.status(201).json({ reel: serializeReel(r, null) })
   })

@@ -99,6 +99,12 @@ test('Tier 1: creator spins a reel, a second deck streams it directly', async ({
     await expect(viewer.page.getByTestId('route-badge').first()).toHaveAttribute('data-route', 'home-p2p', { timeout: 40_000 })
     await expect(viewer.page.getByTestId('deck-status')).toContainText('straight from')
 
+    // Once the whole video has loaded, the viewer can save it to their device.
+    const save = viewer.page.getByTestId('save-video')
+    await expect(save).toBeEnabled({ timeout: 60_000 })
+    const [download] = await Promise.all([viewer.page.waitForEvent('download'), save.click()])
+    expect(download.suggestedFilename()).toMatch(/^E2E Direct .*\.mp4$/)
+
     // The old-TV lines can be switched off, and stay off after a reload.
     await expect(viewer.page.locator('.scanlines')).toHaveCount(1)
     await viewer.page.getByTestId('lines-toggle').click({ force: true })

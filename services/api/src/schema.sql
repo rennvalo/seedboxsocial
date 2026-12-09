@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS reels (
   thumb_data    TEXT,                          -- small JPEG data: URL grabbed from a frame in the browser
   web_seed_url  TEXT,                          -- HTTPS mirror (ws=) for Tier 3 playback
   jukebox_slot  TEXT NOT NULL DEFAULT 'none' CHECK (jukebox_slot IN ('none', 'mirror', 'simulated')),
+  allow_save    INTEGER NOT NULL DEFAULT 1,     -- viewers may save the video to their device
   creator_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
   is_demo       INTEGER NOT NULL DEFAULT 0,
   created_at    INTEGER NOT NULL

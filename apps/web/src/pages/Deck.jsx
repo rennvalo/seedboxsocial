@@ -24,6 +24,41 @@ function Tuning ({ text }) {
   )
 }
 
+/** "Save video": hands the already-loaded file to the device. Nothing is downloaded again. */
+function SaveButton ({ reel, stats }) {
+  const [busy, setBusy] = useState(false)
+  const done = !!stats?.done
+  const pct = Math.round((stats?.progress || 0) * 100)
+  const save = async () => {
+    const file = mainFile(getBox(reel.id)?.torrent || {})
+    if (!file) return
+    setBusy(true)
+    try {
+      const blob = await file.blob()
+      const base = (reel.title || 'video').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'video'
+      const ext = (file.name.match(/\.[a-z0-9]+$/i)?.[0] || '.mp4').toLowerCase()
+      const out = new File([blob], base + ext, { type: 'video/mp4' })
+      // Phones: the share sheet offers "Save Video" straight to Photos.
+      const touch = matchMedia('(pointer: coarse)').matches
+      if (touch && navigator.canShare?.({ files: [out] })) {
+        try { await navigator.share({ files: [out] }); return } catch (err) { if (err?.name === 'AbortError') return }
+      }
+      const url = URL.createObjectURL(out)
+      const a = Object.assign(document.createElement('a'), { href: url, download: out.name })
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button className="btn-ghost shrink-0" onClick={save} disabled={!done || busy} data-testid="save-video"
+      title={done ? 'Save this video to your device' : 'Available once the whole video has loaded'}>
+      {busy ? 'Saving…' : done ? '⤓ Save video' : `⤓ Save video (${pct}% loaded)`}
+    </button>
+  )
+}
+
 /** Simulated deck: generated test-card broadcast + random-walk telemetry. */
 function useDemoDeck (reel, scenario, videoRef, enabled) {
   const [state, setState] = useState({ route: 'unknown', stats: null, deadAir: false, start: 0 })
@@ -192,7 +227,10 @@ export default function Deck () {
         <section className="mt-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h1 className="min-w-0 text-2xl font-bold tracking-tight sm:text-3xl">{reel.title}</h1>
-            <button className="btn-ghost shrink-0" onClick={copyLink}>⧉ Copy link</button>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {!demoMode && reel.allowSave !== false && !deadAir && <SaveButton reel={reel} stats={stats} />}
+              <button className="btn-ghost shrink-0" onClick={copyLink}>⧉ Copy link</button>
+            </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-dim">
             <span>Shared by</span>

@@ -101,7 +101,7 @@ export default function DropReelModal () {
   const [handle, setHandle] = useState(null)
   const [check, setCheck] = useState(null)
   const [probe, setProbe] = useState(null)
-  const [form, setForm] = useState({ title: '', name: '', description: '', formatTag: 'Home Movie', webSeedUrl: '' })
+  const [form, setForm] = useState({ title: '', name: '', description: '', formatTag: 'Home Movie', webSeedUrl: '', allowSave: true })
   const [phase, setPhase] = useState('pick') // pick | form | sharing | live
   const [error, setError] = useState(null)
   const [published, setPublished] = useState(null)
@@ -180,7 +180,8 @@ export default function DropReelModal () {
         durationSec: probe?.duration || null,
         thumbData: probe?.thumb || null,
         jukeboxSlot: mirror ? 'mirror' : 'none',
-        webSeedUrl: mirror || null
+        webSeedUrl: mirror || null,
+        allowSave: form.allowSave
       })
       registerCreatorBox(reel, spun.torrent)
       rememberFile(reel.infoHash, handle)
@@ -259,6 +260,10 @@ export default function DropReelModal () {
                       <label className="label" htmlFor="reel-desc">Description</label>
                       <textarea id="reel-desc" className="input min-h-20" maxLength={600} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Who, what, when, and why is the dog wearing a hat?" />
                     </div>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                      <input id="allow-save" type="checkbox" className="accent-amber" checked={form.allowSave} onChange={e => setForm({ ...form, allowSave: e.target.checked })} />
+                      Let viewers save this video to their device
+                    </label>
                     <div>
                       <span className="label">Kind of tape</span>
                       <div className="flex flex-wrap gap-2">
