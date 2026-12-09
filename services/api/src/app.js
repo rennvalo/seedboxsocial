@@ -60,8 +60,10 @@ export function createApp ({ db, config }) {
   if (config.trustProxy) app.set('trust proxy', true)
   app.use(express.json({ limit: '4mb' }))
 
-  const limitWrites = rateLimiter({ windowMs: 60_000, max: 120 })
-  const limitProbe = rateLimiter({ windowMs: 60_000, max: 30 })
+  const limitWrites = rateLimiter({ windowMs: 60_000, max: 1200 })
+  // Generous: many people can share one public IP (a cafe, a campus, a home
+  // router), and every page load asks for connection settings once or twice.
+  const limitProbe = rateLimiter({ windowMs: 60_000, max: 600 })
 
   // ---------- statements ----------
   const q = {

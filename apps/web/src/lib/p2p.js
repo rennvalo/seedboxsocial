@@ -35,7 +35,17 @@ export function getBox (reelId) { return boxes.get(reelId) || null }
 
 export async function getIceConfig (force = false) {
   if (!force && iceCache && iceCache.expiresAt - Date.now() > 10 * 60 * 1000) return iceCache
-  const cfg = await Api.networkCheck()
+  // Retry instead of giving up: a busy shared network (a cafe, or one home
+  // router for everyone) can briefly hit the rate limit, and without this the
+  // player sat on "Connecting…" forever.
+  let cfg
+  for (let attempt = 0; ; attempt++) {
+    try { cfg = await Api.networkCheck(); break } catch (err) {
+      if (iceCache) return iceCache
+      if (attempt >= 5) throw err
+      await new Promise(r => setTimeout(r, Math.min(1000 * 2 ** attempt, 15000)))
+    }
+  }
   iceCache = {
     iceServers: cfg.iceServers,
     signalUrl: cfg.signalUrl,

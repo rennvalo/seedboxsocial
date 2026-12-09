@@ -56,10 +56,13 @@ export async function fileFromHandle (handle, { ask = false } = {}) {
 }
 
 /** Open the system file picker and return { file, handle }, or null if cancelled. */
-export async function pickVideo () {
+export async function pickVideo ({ anyVideo = false } = {}) {
   try {
+    const accept = anyVideo
+      ? { 'video/*': ['.mp4', '.m4v', '.mov', '.webm', '.mkv', '.avi', '.3gp'] }
+      : { 'video/mp4': ['.mp4', '.m4v'] }
     const [handle] = await window.showOpenFilePicker({
-      types: [{ description: 'Videos', accept: { 'video/mp4': ['.mp4', '.m4v'] } }],
+      types: [{ description: 'Videos', accept }],
       excludeAcceptAllOption: false
     })
     return { file: await handle.getFile(), handle }

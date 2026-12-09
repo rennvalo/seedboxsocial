@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Api } from '../lib/api.js'
 import { inspectMp4, probeVideo } from '../lib/mp4Inspect.js'
@@ -16,7 +16,7 @@ function PickZone ({ onPick }) {
   const input = useRef(null)
   const browse = async () => {
     if (canRemember()) {
-      try { const r = await pickVideo(); if (r) onPick(r.file, r.handle); return } catch {}
+      try { const r = await pickVideo({ anyVideo: true }); if (r) onPick(r.file, r.handle); return } catch {}
     }
     input.current?.click()
   }
@@ -44,16 +44,17 @@ function PickZone ({ onPick }) {
         <p className="mt-1 text-sm text-ink-dim">or drag it here</p>
         <p className="mt-4 text-xs text-ink-faint">Your video stays on your computer. Nothing is uploaded.</p>
       </div>
-      <input ref={input} type="file" accept="video/mp4,.mp4,.m4v" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onPick(f, null); e.target.value = '' }} />
+      <input ref={input} type="file" accept="video/*,.mp4,.m4v,.mov" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onPick(f, null); e.target.value = '' }} />
     </div>
   )
 }
 
 /** Shown once the video is live: the link to send, and who is watching. */
-function Live ({ reel, onClose }) {
+function Live ({ reel, onClose, convertedFile }) {
   const [watching, setWatching] = useState(0)
   const [copied, setCopied] = useState(false)
   const link = `${location.origin}/watch/${reel.slug}`
+  const saveUrl = useMemo(() => convertedFile && URL.createObjectURL(convertedFile), [convertedFile])
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch {}
   }
@@ -79,6 +80,12 @@ function Live ({ reel, onClose }) {
       <div className="rounded-lg border border-amber/30 bg-amber/5 p-3 text-left text-sm text-ink-dim">
         <b className="text-amber">Keep this tab open.</b> Your computer is what plays the video for everyone.
         If you close it, the video goes offline until you come back, and then we'll help you put it back on.
+        {convertedFile && (
+          <span className="mt-2 block">
+            We converted this video, so to put it back online later you'll need this version.{' '}
+            <a className="text-amber underline" download={convertedFile.name} href={saveUrl} data-testid="save-converted">Save a copy</a>
+          </span>
+        )}
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         <Link to={`/watch/${reel.slug}`} onClick={onClose} className="btn-ghost">Watch it</Link>
@@ -98,6 +105,8 @@ export default function DropReelModal () {
   const [phase, setPhase] = useState('pick') // pick | form | sharing | live
   const [error, setError] = useState(null)
   const [published, setPublished] = useState(null)
+  const [converting, setConverting] = useState(null) // null, or 0..1 while converting
+  const [converted, setConverted] = useState(false)
   const prep = useRef(null) // background fingerprinting, started as soon as the file checks out
 
   // Closed without sharing: drop the prepared video. (discard() never touches a
@@ -113,11 +122,30 @@ export default function DropReelModal () {
   }
 
   const onPick = async (f, h) => {
-    setFile(f); setHandle(h); setError(null); setCheck(null); setProbe(null); setPhase('form')
+    setFile(f); setHandle(h); setError(null); setCheck(null); setProbe(null); setConverting(null); setConverted(false); setPhase('form')
     setForm(s => ({ ...s, title: capitalize(titleFromFile(f.name)) }))
-    const [c, p] = await Promise.all([inspectMp4(f), probeVideo(f)])
+    let [c, p] = await Promise.all([inspectMp4(f), probeVideo(f)])
     if (c.ok && !p.playable) c.problems.push('Your browser could not play this file.')
     c.ok = c.problems.length === 0
+    if (!c.ok) {
+      // Not a web-friendly MP4 (e.g. an iPhone .mov or HEVC video): convert it
+      // here in the browser instead of asking people to export it themselves.
+      setConverting(0)
+      try {
+        const { convertToWebMp4 } = await import('../lib/convert.js')
+        const out = await convertToWebMp4(f, x => setConverting(x))
+        f = out.file
+        ;[c, p] = await Promise.all([inspectMp4(f), probeVideo(f)])
+        if (c.ok && !p.playable) c.problems.push('Your browser could not play the converted video.')
+        c.ok = c.problems.length === 0
+        c.warnings.push(...out.notes)
+        setFile(f); setHandle(null); setConverted(c.ok)
+      } catch (err) {
+        c.problems.unshift(err.message || String(err))
+        c.convertFailed = true
+      }
+      setConverting(null)
+    }
     setCheck(c); setProbe(p)
     if (c.ok) {
       prep.current = spinFile(f)
@@ -171,7 +199,7 @@ export default function DropReelModal () {
     <Modal title={phase === 'live' ? 'On the Air' : 'Share a video'} onClose={close} wide={phase === 'form' || sharing}>
       {phase === 'pick' && <PickZone onPick={onPick} />}
 
-      {phase === 'live' && published && <Live reel={published} onClose={close} />}
+      {phase === 'live' && published && <Live reel={published} onClose={close} convertedFile={converted ? file : null} />}
 
       {(phase === 'form' || sharing) && file && (
         <form onSubmit={share} className="grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
@@ -186,12 +214,24 @@ export default function DropReelModal () {
           </div>
 
           <div className="space-y-4">
-            {!check && <div className="flex items-center gap-2 text-sm text-ink-dim"><Spinner /> Checking your video…</div>}
+            {!check && converting === null && <div className="flex items-center gap-2 text-sm text-ink-dim"><Spinner /> Checking your video…</div>}
+
+            {converting !== null && (
+              <div className="space-y-2 text-sm" data-testid="converting">
+                <div className="flex items-center gap-2 text-ink-dim"><Spinner /> Getting your video ready so it plays everywhere… {Math.round(converting * 100)}%</div>
+                <div className="h-2 overflow-hidden rounded bg-obsidian"><div className="h-full bg-amber transition-all" style={{ width: `${Math.round(converting * 100)}%` }} /></div>
+                <p className="text-xs text-ink-faint">This happens on your device. Keep this page open.</p>
+              </div>
+            )}
+
+            {converted && check?.ok && (
+              <p className="text-xs text-ink-dim" data-testid="converted-note">✓ Converted to a format every device can play.</p>
+            )}
 
             {check && !check.ok && (
               <div className="rounded-lg border border-onair/40 bg-onair/10 p-4 text-sm">
-                <b className="text-onair">This video can't be shared as it is.</b>
-                <p className="mt-1 text-ink-dim">It needs to be an MP4 file (H.264 video with AAC audio). Most phones and video apps can save or export one: look for "MP4" or "H.264" when you export.</p>
+                <b className="text-onair">This video can't be shared.</b>
+                <p className="mt-1 text-ink-dim">{check.convertFailed ? check.problems[0] : 'We tried to convert it, but the result still would not play. Try exporting it as MP4.'}</p>
                 <details className="mt-2 text-xs text-ink-faint">
                   <summary className="cursor-pointer">What's wrong with it?</summary>
                   <ul className="mt-1 list-disc pl-5">{check.problems.map(p => <li key={p}>{p}</li>)}</ul>

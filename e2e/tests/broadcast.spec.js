@@ -51,6 +51,7 @@ async function newDeck (browser, { oldBrowser = false } = {}) {
   await context.addInitScript(() => localStorage.setItem('sbs.demoMode', 'false'))
   const page = await context.newPage()
   page.on('pageerror', err => console.log('[pageerror]', err.message))
+  if (process.env.E2E_DEBUG) page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.type(), m.text().slice(0, 200)) })
   return { context, page }
 }
 
@@ -60,7 +61,8 @@ async function shareVideo (page, file, { name, title, mirror } = {}) {
   await page.getByRole('banner').getByRole('button', { name: /Share a video/ }).click()
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles(join(FIXTURES, file))
   const shareBtn = page.getByRole('button', { name: 'Share it' })
-  await expect(shareBtn).toBeVisible({ timeout: 30_000 })
+  await expect(shareBtn.or(page.getByText("This video can't be shared")).first()).toBeVisible({ timeout: 120_000 })
+  if (!(await shareBtn.count())) throw new Error('Video rejected: ' + await page.getByRole('dialog').innerText())
   if (title) await page.locator('#reel-title').fill(title)
   if (name && await page.locator('#your-name').count()) await page.locator('#your-name').fill(name)
   if (mirror) {
@@ -181,3 +183,24 @@ test('Offline videos: after a reload the creator gets one button to put them bac
     await creator.context.close()
   }
 })
+
+for (const [file, label] of [['iphone-clip.mov', 'an iPhone .mov (H.264)'], ['other-format.webm', 'a VP9/Opus WebM']]) {
+  test(`Any video: ${label} is converted in the browser and plays for a viewer`, async ({ browser }) => {
+    const creator = await newDeck(browser)
+    const viewer = await newDeck(browser)
+    try {
+      const watch = await shareVideo(creator.page, file, { name: `E2E Converter ${run}`, title: `E2E Convert ${file} ${run}` })
+      await expect(creator.page.getByTestId('save-converted')).toBeVisible()
+      await viewer.page.goto(watch)
+      try {
+        await expect.poll(() => videoTime(viewer.page), { timeout: 60_000 }).toBeGreaterThan(1)
+      } catch (err) {
+        console.log('[viewer]', await viewer.page.evaluate(() => { const v = document.querySelector('video'); return JSON.stringify({ rs: v?.readyState, ns: v?.networkState, err: v?.error?.message || v?.error?.code, status: document.querySelector('[data-testid=deck-status]')?.innerText }) }))
+        throw err
+      }
+    } finally {
+      await viewer.context.close()
+      await creator.context.close()
+    }
+  })
+}
