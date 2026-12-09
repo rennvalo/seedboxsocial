@@ -66,6 +66,14 @@ http://{$SIGNAL_DOMAIN} {
 	@pages not path /assets/* /deck-worker.js /api/*
 	header @pages Cache-Control "no-cache"
 
+	# Build files: serve them or 404. Never fall back to the page here, or an
+	# old tab asking for a file from a previous build gets HTML back and fails
+	# with "text/html is not a valid JavaScript MIME type".
+	handle /assets/* {
+		root * /srv/web
+		file_server
+	}
+
 	handle {
 		root * /srv/web
 		try_files {path} /index.html

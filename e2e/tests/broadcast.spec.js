@@ -260,3 +260,21 @@ test('Any video: a phone that refuses big encoder settings still converts (small
     await creator.context.close()
   }
 })
+
+test('Site update: a tab from an older build reloads itself instead of failing', async ({ browser }) => {
+  const deck = await newDeck(browser)
+  try {
+    await deck.page.goto('/')
+    // Simulate a deploy: the converter file this tab knows about is gone (404).
+    let gone = true
+    await deck.page.route(/\/(assets|src\/lib)\/convert[^/]*\.js/, route => gone ? route.fulfill({ status: 404, body: 'not found' }) : route.continue())
+    await deck.page.getByRole('banner').getByRole('button', { name: /Share a video/ }).click()
+    const reloaded = deck.page.waitForEvent('load')
+    await deck.page.getByRole('dialog').locator('input[type=file]').setInputFiles(join(FIXTURES, 'iphone-clip.mov'))
+    await reloaded
+    gone = false
+    await expect(deck.page.getByText('The site was just updated')).toBeVisible({ timeout: 15_000 })
+  } finally {
+    await deck.context.close()
+  }
+})

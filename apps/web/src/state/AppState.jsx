@@ -59,6 +59,13 @@ export function AppStateProvider ({ children }) {
 
   useEffect(() => { recheckNetwork() }, [recheckNetwork])
   useEffect(() => {
+    // Set by main.jsx when it reloaded the page to pick up a site update.
+    if (sessionStorage.getItem('sbs.updated')) {
+      sessionStorage.removeItem('sbs.updated')
+      setToast({ text: 'The site was just updated, so we refreshed it. If you were sharing a video, please choose it again.', ms: 8000, id: Math.random() })
+    }
+  }, [])
+  useEffect(() => {
     refreshMe()
     const t = setInterval(refreshMe, 60_000)
     return () => clearInterval(t)

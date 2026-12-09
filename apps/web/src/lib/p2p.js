@@ -10,6 +10,7 @@
 import './polyfills.js' // must run before the engine loads (older iPhones)
 import MemoryChunkStore from 'memory-chunk-store'
 import { Api } from './api.js'
+import { isStaleBuildError, reloadForUpdate } from './update.js'
 
 // Where downloaded pieces are kept. The engine's default writes them to the
 // browser's private file storage, which fails on older Safari (iOS 17): the
@@ -83,7 +84,12 @@ export function getClient () {
   if (clientPromise) return clientPromise
   clientPromise = (async () => {
     const [{ default: WebTorrent }, ice] = await Promise.all([
-      import('webtorrent/dist/webtorrent.min.js'),
+      import('webtorrent/dist/webtorrent.min.js').catch(err => {
+        // A tab from an older build of the site: reload to get the new one.
+        if (isStaleBuildError(err)) reloadForUpdate()
+        clientPromise = null
+        throw err
+      }),
       getIceConfig()
     ])
     const client = new WebTorrent({

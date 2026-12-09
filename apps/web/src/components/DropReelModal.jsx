@@ -5,6 +5,7 @@ import { inspectMp4, probeVideo } from '../lib/mp4Inspect.js'
 import { discard, registerCreatorBox, spinFile, boxStats } from '../lib/p2p.js'
 import { canRemember, pickVideo, rememberFile } from '../lib/fileHandles.js'
 import { saveCopy } from '../lib/reelCache.js'
+import { isStaleBuildError, reloadForUpdate } from '../lib/update.js'
 import { formatBytes, formatDuration, FORMAT_TAGS } from '../lib/format.js'
 import { useApp } from '../state/AppState.jsx'
 import { Modal, Spinner } from './ui.jsx'
@@ -142,6 +143,8 @@ export default function DropReelModal () {
         c.convertNotes = out.notes
         setFile(f); setHandle(null); setConverted(c.ok)
       } catch (err) {
+        // The converter's code is from an older build of the site: reload to get the new one.
+        if (isStaleBuildError(err) && reloadForUpdate()) return
         c.problems.unshift(err.message || String(err))
         c.convertFailed = true
       }
