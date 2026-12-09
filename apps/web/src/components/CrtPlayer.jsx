@@ -21,7 +21,10 @@ export default function CrtPlayer ({ videoRef, overlay, simDuration, onSimPlay, 
   // The retro TV look is always on; there are no display settings to fiddle with.
   // (Hidden extra: press T for the "tracking auto-adjust".)
   const crt = true
-  const scan = true
+  // Old-TV lines over the picture. On by default; the "Lines" button turns
+  // them off, and the choice is remembered on this device.
+  const [scan, setScan] = useState(() => localStorage.getItem('sbs.scanlines') !== 'off')
+  const toggleScan = () => setScan(s => { localStorage.setItem('sbs.scanlines', s ? 'off' : 'on'); return !s })
   const [tracking, setTracking] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
@@ -213,6 +216,9 @@ export default function CrtPlayer ({ videoRef, overlay, simDuration, onSimPlay, 
           <button onClick={toggleMute} className="ml-1 hover:text-amber" aria-label={muted ? 'Unmute' : 'Mute'}>{muted || volume === 0 ? '🔇' : '🔊'}</button>
           <input aria-label="Volume" type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} onChange={e => setVol(Number(e.target.value))} className="hidden w-20 accent-amber sm:block" />
           <div className="ml-auto flex items-center gap-1.5">
+            <button onClick={toggleScan} className={`rounded border px-2 py-1 ${scan ? 'border-amber/60 text-amber' : 'border-white/20 text-ink-dim'} hover:border-ink`} aria-pressed={scan} title="Old-TV lines on the picture" data-testid="lines-toggle">
+              Lines {scan ? 'on' : 'off'}
+            </button>
             <button onClick={fullscreen} className="rounded border border-white/20 px-2 py-1 hover:border-ink" aria-label="Fullscreen">⛶</button>
           </div>
         </div>

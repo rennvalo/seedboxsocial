@@ -99,6 +99,12 @@ test('Tier 1: creator spins a reel, a second deck streams it directly', async ({
     await expect(viewer.page.getByTestId('route-badge').first()).toHaveAttribute('data-route', 'home-p2p', { timeout: 40_000 })
     await expect(viewer.page.getByTestId('deck-status')).toContainText('straight from')
 
+    // The old-TV lines can be switched off, and stay off after a reload.
+    await expect(viewer.page.locator('.scanlines')).toHaveCount(1)
+    await viewer.page.getByTestId('lines-toggle').click({ force: true })
+    await expect(viewer.page.locator('.scanlines')).toHaveCount(0)
+    expect(await viewer.page.evaluate(() => localStorage.getItem('sbs.scanlines'))).toBe('off')
+
     // The creator's "on the air" panel counts the viewer.
     await expect(creator.page.getByTestId('watching-now')).toContainText('1 person watching', { timeout: 30_000 })
   } finally {
@@ -155,8 +161,14 @@ test('Tier 2: time-limited relay credentials are accepted by coturn', async ({ p
 
 test('Dead Air: no boxes and no Jukebox shows color bars and a ping button', async ({ browser }) => {
   const viewer = await newDeck(browser)
-  const res = await viewer.page.request.get('/api/reels')
-  const reel = (await res.json()).reels.find(r => r.isDemo && r.jukeboxSlot === 'none')
+  // Page through the list: the dev database keeps every reel earlier runs shared.
+  let reel
+  for (let offset = 0; !reel; offset += 200) {
+    const { reels } = await (await viewer.page.request.get(`/api/reels?limit=200&offset=${offset}`)).json()
+    if (!reels.length) break
+    reel = reels.find(r => r.isDemo && r.jukeboxSlot === 'none')
+  }
+  expect(reel, 'a demo reel with no always-on copy').toBeTruthy()
   await viewer.page.goto(`/watch/${reel.slug}`)
   await expect(viewer.page.getByText('Technical Difficulties')).toBeVisible({ timeout: 30_000 })
   // The creator is pinged automatically: nothing to click.
