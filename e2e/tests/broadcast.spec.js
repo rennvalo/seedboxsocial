@@ -35,8 +35,16 @@ function startMirror () {
   return new Promise(resolve => server.listen(MIRROR_PORT, '0.0.0.0', () => resolve(server)))
 }
 
-async function newDeck (browser) {
+async function newDeck (browser, { oldBrowser = false } = {}) {
   const context = await browser.newContext()
+  // Act like an older browser (e.g. an iPhone on iOS 17) that lacks the new
+  // built-in Uint8Array hex/base64 methods the P2P engine relies on.
+  if (oldBrowser) {
+    await context.addInitScript(() => {
+      delete Uint8Array.prototype.toHex; delete Uint8Array.prototype.toBase64
+      delete Uint8Array.fromHex; delete Uint8Array.fromBase64
+    })
+  }
   // Real decks, not the simulated signal.
   await context.addInitScript(() => localStorage.setItem('sbs.demoMode', 'false'))
   const page = await context.newPage()
@@ -76,8 +84,9 @@ test('network-safe page title', async ({ page }) => {
 })
 
 test('Tier 1: creator spins a reel, a second deck streams it directly', async ({ browser }) => {
-  const creator = await newDeck(browser)
-  const viewer = await newDeck(browser)
+  // Both decks run as "older browsers", so this also covers iPhones on iOS 17.
+  const creator = await newDeck(browser, { oldBrowser: true })
+  const viewer = await newDeck(browser, { oldBrowser: true })
   try {
     const watch = await shareVideo(creator.page, 'test-reel.mp4', { name: `E2E Creator ${run}`, title: `E2E Direct ${run}` })
 

@@ -7,6 +7,7 @@
 //   Tier 3  HTTPS web seed (ws= / url-list) — the 24/7 Jukebox Slot
 // Browser builds speak WebRTC + HTTPS only: no desktop-style TCP/UDP ports.
 
+import './polyfills.js' // must run before the engine loads (older iPhones)
 import { Api } from './api.js'
 
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov)$/i
