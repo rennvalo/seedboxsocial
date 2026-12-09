@@ -20,7 +20,7 @@ Everything runs in Docker. Nothing needs to be installed on the host besides Doc
 
 ## 1. Using the site
 
-The site is designed to need no instructions. This section is for whoever runs it.
+The site is designed to need no instructions. This section is the user guide: everything a member can do, for whoever runs the site or wants to explain it to others.
 
 ### How it works, in one paragraph
 
@@ -29,27 +29,61 @@ Videos are never uploaded. When you share a video, it plays from **your computer
 ### Share a video
 
 1. Click **＋ Share a video** (top right, or the big button on the home page).
-2. Choose a video, or drag it in. The site checks it right away. It must be an MP4 (H.264 video with AAC audio); if it isn't, the site says so in plain words. See [Converting a video](#converting-a-video-that-gets-rejected).
+2. Choose a video, or drag it in. **Any video works**: MP4, an iPhone `.mov`, HEVC (H.265), WebM and so on. Nobody needs to export anything first (see [Any video format](#any-video-format)).
 3. The title is filled in from the file name. The first time you share, type **your name**. That's your membership: there are no accounts, passwords or emails.
 4. Click **Share it**. The link is copied to your clipboard automatically. Send it to anyone.
-5. **Keep that tab open.** Your computer is what plays the video for people. The top bar shows "Sharing N videos" while it's working.
+5. **Keep the site open in a tab.** Your computer is what plays the video for people. The top bar shows "Sharing N videos" while it's working.
 
-**More options** (folded away in the share window, all optional): a description, the kind of tape (VHS Rip, MiniDV, Camcorder, Home Movie), and an **always-on copy**: an `https://` link to the identical file hosted somewhere (S3, R2, any web host), so the video keeps playing when your computer is off. See [Jukebox mirrors](#jukebox-mirrors).
+**More options** (folded away in the share window, all optional):
+
+* a description;
+* **Let viewers save this video to their device** (on by default; untick it to hide the Save button for this video);
+* the kind of tape (VHS Rip, MiniDV, Camcorder, Home Movie);
+* an **always-on copy**: an `https://` link to the identical file hosted somewhere (S3, R2, any web host), so the video keeps playing when your computer is off. See [Jukebox mirrors](#jukebox-mirrors).
+
+### Any video format
+
+Every browser can play an MP4 with H.264 video and AAC sound, so that's what gets shared. Anything else is converted **on your own device** while you wait. Nothing is uploaded.
+
+| What you pick | What happens | How long |
+|---|---|---|
+| MP4 (H.264 + AAC) | Shared as it is | Instant |
+| iPhone `.mov` (iPhone set to "Most Compatible") | Repackaged as MP4, picture untouched | A second or two |
+| HEVC / H.265 (iPhone "High Efficiency"), VP9, AV1, WebM… | Fully converted, with a progress bar | Roughly as long as the video runs, often less |
+
+* Some phones refuse to convert at full size (4K or 60 frames a second). The site then steps down to 1080p, then 720p at 30 fps, then 480p, and a note under the title says it was resized. Only as a last resort does it drop the sound, and it says so.
+* After sharing a converted video, the "On the Air" window offers **Save a copy**. Keep that file: it is the one you'll need to put the video back online later (the original won't match).
+* If a device can't convert a format at all, it says so. On an iPhone, **Settings → Camera → Formats → Most Compatible** makes new videos share instantly. Sharing from a computer also works.
 
 ### Watch a video
 
 Click any video on the home page, or open a link someone sent. It starts playing by itself (muted, as browsers require; tap **Tap for sound**). One line under the player says how it's reaching you, for example "Playing straight from 2 people's computers". **Connection details** underneath shows the technical numbers for the curious.
 
-While your tab is open you automatically help share the videos you watched (the last 3), which makes them faster for everyone.
+Buttons on the watch page:
+
+* **⧉ Copy link** copies the video's link to send to someone.
+* **⤓ Save video** saves the video to your device. It shows how much has loaded (for example "45% loaded") and becomes clickable once the whole video is in; it does not download it again. On an iPhone it opens the share sheet: tap **Save Video** to put it in Photos. Hidden if the person who shared it turned saving off.
+* **Lines on / off** (in the player controls, bottom right) turns the old-TV scanlines over the picture on or off. Your choice is remembered on that device.
+* **⛶** goes fullscreen.
 
 If nobody who has the video is online, you get SMPTE color bars and *Technical Difficulties*. The person who shared it is notified automatically, and the video starts playing by itself if they come back while the page is open.
+
+### Do I have to stay on the video's page?
+
+No. You can browse, open profiles and watch other videos. What matters is that **the site stays open in at least one tab**, on any page:
+
+* Your own shared videos keep playing for others while you move around the site. The top bar counts them ("Sharing N videos").
+* You also help share the videos you watched (the last 3), which makes them faster for everyone.
+* Other tabs, websites and apps don't matter.
+* Closing or refreshing the tab stops sharing until you come back (see below).
+* **Phones:** iPhones pause websites when Safari goes to the background or the screen locks, so a phone only shares while the site is on screen. To keep a video reliably available, share it from a computer and leave the tab open (or give it an always-on copy).
 
 ### When your videos go offline
 
 Closing the tab (or restarting the computer) takes your videos off the air. The next time you open the site, a yellow bar says which of your videos are offline:
 
 * In **Chrome and Edge**, the site remembers which files they were. It puts them back online automatically if the browser still allows it, otherwise **Put them back online** asks once for permission.
-* In other browsers, **Put them back online** opens the file picker: choose the same video files and the site matches them up. A renamed copy is fine, but it must be the same video, not a re-export.
+* In other browsers, **Put them back online** opens the file picker: choose the same video files and the site matches them up. A renamed copy is fine, but it must be the same video, not a re-export. For a video the site converted, choose the copy you saved with **Save a copy**.
 
 **My videos** (top right) lists everything you've shared, with **Put back online** and **Remove** for each one, and your Share Ratio badge.
 
@@ -73,7 +107,7 @@ Your Share Ratio is what you shared divided by what you watched. Your own videos
 
 ### Browser support
 
-Current Chrome, Edge, Firefox and Safari. On browsers that can't play a video while it loads, the whole video loads first. Very large files (several GB) are held in the sharer's memory, so an always-on copy is better for those.
+Current Chrome, Edge, Firefox and Safari, plus older iPhones (Safari on iOS 17 works: the site fills in the browser features it lacks). On browsers that can't play a video while it loads, the whole video loads first. Very large files (several GB) are held in the sharer's memory, so an always-on copy is better for those.
 
 ---
 
@@ -182,7 +216,7 @@ The 8 demo listings come back on the next start while `SEED_DEMO=true`. Set `SEE
 
 ### Converting a video that gets rejected
 
-Re-encode it to web-ready H.264/AAC MP4 with ffmpeg in a container. Put the file in a folder such as `samples/` (git-ignored):
+The site converts most videos itself (see [Any video format](#any-video-format)). For a file it can't handle (over 2 GB, or a format the device can't read), re-encode it to web-ready H.264/AAC MP4 with ffmpeg in a container. Put the file in a folder such as `samples/` (git-ignored):
 
 ```sh
 docker run --rm -v "$PWD/samples":/work linuxserver/ffmpeg \
@@ -310,7 +344,11 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 | `/signal-check`: WSS fails with origin errors | `SIGNAL_ALLOWED_ORIGINS` doesn't match the app URL. Leave it commented out (it defaults to `https://APP_DOMAIN`), or include the exact origin. |
 | Dead Air on a video you just shared | The tab you shared it from was closed or reloaded. Open the site again: the yellow bar at the top puts it back online. |
 | "That isn't the same video" when putting it back online | It must be the same file you shared. A renamed copy is fine, but a re-export or a copy from a phone's gallery (often re-encoded) won't match. |
-| Dropping a file shows ✕ errors | Not H.264/AAC MP4. Convert it (see [Converting a video](#converting-a-video-that-gets-rejected)). |
+| "This video can't be shared" | The device couldn't convert it. On an iPhone, set Camera → Formats → Most Compatible, or share from a computer, or convert it first (see [Converting a video](#converting-a-video-that-gets-rejected)). |
+| "This specific encoder configuration is not supported" | Fixed: the site now steps down in size automatically. Reload the page and try again. |
+| Video stays blank / "Connecting…" on an iPhone | Reload the page: older iPhones need the current version of the site. If it persists, check the request log (`docker compose logs web`) for that device's heartbeats. |
+| Thin horizontal lines over the picture | That's the old-TV scanline effect. Tap the video and press **Lines on** to turn it off. |
+| No **Save video** button | The sharer turned saving off for that video, or demo mode is on. It is greyed out until the whole video has loaded. |
 | "That exact reel is already in the listings" | Someone already dropped that exact file. Find it in the guide and watch or spin that one. |
 | Plays at home, but not on cafe, hotel or campus Wi-Fi | That Wi-Fi blocks direct connections. Without a relay (the default behind a Cloudflare Tunnel) only reels with a Jukebox mirror play there. See [The relay tier](#the-relay-tier-behind-a-tunnel). |
 | Real videos show a fake test-card picture | Demo mode is on. Click **Exit demo** in the bar at the top, or open the site with `?demo=0`. |
