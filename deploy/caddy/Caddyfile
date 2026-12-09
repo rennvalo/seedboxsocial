@@ -1,0 +1,84 @@
+# SeedBoxSocial — Caddy (TLS, static web app, API, wss:// signaling).
+#
+# Port 443/tcp is owned by the edge SNI router (deploy/edge/nginx.conf), which
+# forwards relay.<domain> to coturn and everything else here with the PROXY
+# protocol so we still see real client IPs. Caddy also serves HTTP/3 on 443/udp
+# and handles ACME HTTP-01 on port 80 directly.
+
+{
+	email {$ACME_EMAIL}
+	servers :443 {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+			}
+			tls
+		}
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+# ── Web app + metadata API ───────────────────────────────────────────────────
+{$APP_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' wss://{$SIGNAL_DOMAIN} https:; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+
+	# The stream worker must be fresh and allowed to control the whole origin.
+	@worker path /deck-worker.js
+	header @worker {
+		Cache-Control "no-cache"
+		Service-Worker-Allowed "/"
+	}
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.{$APP_DOMAIN} {
+	redir https://{$APP_DOMAIN}{uri} permanent
+}
+
+# ── wss:// signaling on 443 under an innocent subdomain ─────────────────────
+{$SIGNAL_DOMAIN} {
+	import security_headers
+	reverse_proxy signal:4100 {
+		# long-lived WebSocket connections
+		stream_timeout 24h
+		stream_close_delay 5m
+	}
+}
+
+# ── Relay certificate ────────────────────────────────────────────────────────
+# TLS for relay.<domain> on 443 is terminated by coturn, not Caddy. This block
+# only exists so Caddy obtains and renews the certificate (via HTTP-01 on :80);
+# coturn reads it from the shared caddy_data volume.
+{$RELAY_DOMAIN} {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	respond "SeedBoxSocial relay" 200
+}

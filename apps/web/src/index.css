@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #0B0D12;
+  --color-slate-card: #141821;
+  --color-slate-raised: #1A1F2B;
+  --color-line: #242B3A;
+  --color-amber: #FFB000;
+  --color-amber-dim: #B37B00;
+  --color-cyan: #00E5FF;
+  --color-cyan-dim: #0097A7;
+  --color-ink: #F1F5F9;
+  --color-ink-dim: #94A3B8;
+  --color-ink-faint: #64748B;
+  --color-onair: #FF3B5C;
+  --color-signal-good: #3DFF9A;
+
+  --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --animate-blink: blink 1.1s steps(2, start) infinite;
+  --animate-tracking: tracking 1.2s ease-in-out;
+  --animate-reel: reel 2.4s linear infinite;
+
+  @keyframes blink { to { visibility: hidden; } }
+  @keyframes reel { to { transform: rotate(360deg); } }
+  @keyframes tracking {
+    0%   { transform: translateX(0) skewX(0); filter: none; }
+    10%  { transform: translateX(-6px) skewX(4deg); filter: hue-rotate(40deg) saturate(1.6); }
+    25%  { transform: translateX(8px) skewX(-6deg); filter: contrast(1.6) brightness(1.3); }
+    40%  { transform: translateY(-4px) skewX(2deg); filter: hue-rotate(-30deg); }
+    60%  { transform: translateX(3px); filter: blur(1px); }
+    80%  { transform: translateX(-1px); filter: none; }
+    100% { transform: none; filter: none; }
+  }
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body {
+    @apply bg-obsidian text-ink font-sans antialiased;
+    background-image:
+      radial-gradient(1200px 600px at 10% -10%, rgba(255, 176, 0, 0.06), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(0, 229, 255, 0.05), transparent 60%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  ::selection { background: rgba(255, 176, 0, 0.35); }
+  :focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 2px; }
+}
+
+@utility card {
+  @apply bg-slate-card border border-line rounded-xl;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed;
+}
+@utility btn-amber {
+  @apply btn bg-amber text-obsidian hover:bg-[#ffc233] shadow-[0_0_24px_-6px_rgba(255,176,0,0.6)];
+}
+@utility btn-cyan {
+  @apply btn bg-cyan text-obsidian hover:bg-[#5ef0ff];
+}
+@utility btn-ghost {
+  @apply btn border border-line text-ink hover:border-ink-faint hover:bg-slate-raised;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide;
+}
+@utility input {
+  @apply w-full rounded-lg border border-line bg-obsidian px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-cyan focus:outline-none;
+}
+@utility label {
+  @apply mb-1 block font-mono text-[11px] uppercase tracking-widest text-ink-dim;
+}
+
+/* ---------- CRT bezel + screen effects ---------- */
+.crt-bezel {
+  background:
+    linear-gradient(145deg, #2a2f3b 0%, #161a22 45%, #0f1218 100%);
+  border-radius: 28px;
+  padding: 22px 22px 46px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.6),
+    0 30px 60px -20px rgba(0, 0, 0, 0.8),
+    0 0 0 1px var(--color-line);
+  position: relative;
+}
+.crt-bezel::after {
+  /* speaker grille */
+  content: "";
+  position: absolute;
+  bottom: 16px;
+  right: 30px;
+  width: 120px;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, #0b0d12 0 3px, transparent 3px 6px);
+  border-radius: 3px;
+  opacity: 0.8;
+}
+.crt-screen {
+  border-radius: 18px / 22px;
+  overflow: hidden;
+  position: relative;
+  background: #000;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.9), 0 0 0 3px #05060a;
+}
+.crt-screen.crt-on::before {
+  /* glass curvature + vignette */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background:
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 30%);
+}
+.scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.28) 3px,
+    rgba(0, 0, 0, 0) 4px
+  );
+  mix-blend-mode: multiply;
+}
+.scanlines::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 18%;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+  animation: roll 7s linear infinite;
+}
+@keyframes roll { from { top: -20%; } to { top: 110%; } }
+
+.tracking-noise {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent 0 40%, rgba(255, 255, 255, 0.35) 42%, rgba(255, 255, 255, 0.05) 46%, transparent 50%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 3px);
+  animation: noise-band 1.2s ease-in-out;
+}
+@keyframes noise-band {
+  0% { transform: translateY(-60%); opacity: 1; }
+  100% { transform: translateY(80%); opacity: 0; }
+}
+
+/* ---------- SMPTE color bars (EG 1-1990 layout) ---------- */
+.smpte { display: grid; grid-template-rows: 67fr 8fr 25fr; width: 100%; height: 100%; }
+.smpte-row { display: flex; }
+.smpte-row > span { display: block; height: 100%; }
+
+/* Range inputs */
+input[type="range"].seek {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  width: 100%;
+  height: 16px;
+  cursor: pointer;
+}
+input[type="range"].seek::-webkit-slider-runnable-track { height: 4px; background: transparent; }
+input[type="range"].seek::-moz-range-track { height: 4px; background: transparent; }
+input[type="range"].seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 14px; width: 14px; border-radius: 3px; margin-top: -5px;
+  background: var(--color-amber); box-shadow: 0 0 10px var(--color-amber);
+}
+input[type="range"].seek::-moz-range-thumb {
+  height: 14px; width: 14px; border-radius: 3px; border: 0;
+  background: var(--color-amber); box-shadow: 0 0 10px var(--color-amber);
+}
+
+.glow-amber { text-shadow: 0 0 12px rgba(255, 176, 0, 0.55); }
+.glow-cyan { text-shadow: 0 0 12px rgba(0, 229, 255, 0.55); }

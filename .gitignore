@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.db
+*.db-*
+.env
+apps/web/public/deck-worker.js
+# test media and test output
+samples/
+e2e/test-results/
+e2e/playwright-report/
+*.mp4
+.DS_Store

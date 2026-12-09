@@ -1,0 +1,108 @@
+# SeedBoxSocial — production stack. Everything public is on port 443.
+#
+#   cp .env.example .env   # fill in domains, PUBLIC_IP, TURN_SECRET
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# DNS: point APP_DOMAIN, www.APP_DOMAIN, SIGNAL_DOMAIN and RELAY_DOMAIN at PUBLIC_IP.
+# Firewall: open 80/tcp, 443/tcp, 443/udp, 3478/tcp+udp, TURN_MIN_PORT-TURN_MAX_PORT/udp.
+#
+#   https://APP_DOMAIN          → caddy  → static app + /api/* → api:4000
+#   wss://SIGNAL_DOMAIN         → caddy  → signal:4100
+#   turns:RELAY_DOMAIN:443      → edge (SNI) → coturn:5349 (TLS)
+#   turn/stun:RELAY_DOMAIN:3478 → coturn directly
+name: seedboxsocial
+
+services:
+  api:
+    build: ./services/api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DB_PATH: /data/seedboxsocial.db
+      TRUST_PROXY: "true"
+      PUBLIC_SIGNAL_URL: ${PUBLIC_SIGNAL_URL:-wss://${SIGNAL_DOMAIN}}
+      STUN_URLS: ${STUN_URLS}
+      TURN_URLS: ${TURN_URLS}
+      TURN_SECRET: ${TURN_SECRET:?set TURN_SECRET in .env}
+      TURN_TTL_SECONDS: ${TURN_TTL_SECONDS:-21600}
+      BOX_TTL_SECONDS: ${BOX_TTL_SECONDS:-45}
+      ALLOW_INSECURE_WEBSEEDS: "false"
+      SEED_DEMO: ${SEED_DEMO:-true}
+    volumes:
+      - api_data:/data
+    expose: ["4000"]
+
+  signal:
+    build: ./services/signal
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4100
+      ALLOWED_ORIGINS: ${SIGNAL_ALLOWED_ORIGINS:-https://${APP_DOMAIN}}
+    expose: ["4100"]
+
+  caddy:
+    build:
+      context: .
+      dockerfile: deploy/caddy/Dockerfile
+      args:
+        VITE_DEFAULT_DEMO: ${VITE_DEFAULT_DEMO:-false}
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+      SIGNAL_DOMAIN: ${SIGNAL_DOMAIN:?set SIGNAL_DOMAIN}
+      RELAY_DOMAIN: ${RELAY_DOMAIN:?set RELAY_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"          # ACME HTTP-01 + redirect to HTTPS
+      - "443:443/udp"    # HTTP/3 (TCP 443 belongs to the edge router)
+    expose: ["443"]
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, signal]
+
+  edge:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    environment:
+      RELAY_DOMAIN: ${RELAY_DOMAIN:?set RELAY_DOMAIN}
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+    volumes:
+      - ./deploy/edge/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+    ports:
+      - "443:443"
+    depends_on: [caddy, coturn]
+
+  coturn:
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    # Starts as root only to read the Caddy-managed certificate, then drops to
+    # nobody (proc-user in turnserver.conf).
+    user: "0:0"
+    command:
+      - -c
+      - /etc/coturn/turnserver.conf
+      - --static-auth-secret=${TURN_SECRET:?set TURN_SECRET}
+      - --realm=${APP_DOMAIN}
+      - --server-name=${RELAY_DOMAIN}
+      - --external-ip=${PUBLIC_IP:?set PUBLIC_IP}
+      - --min-port=${TURN_MIN_PORT:-49160}
+      - --max-port=${TURN_MAX_PORT:-49400}
+      - --cert=/caddy-data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${RELAY_DOMAIN}/${RELAY_DOMAIN}.crt
+      - --pkey=/caddy-data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${RELAY_DOMAIN}/${RELAY_DOMAIN}.key
+    volumes:
+      - ./deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - caddy_data:/caddy-data:ro
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "${TURN_MIN_PORT:-49160}-${TURN_MAX_PORT:-49400}:${TURN_MIN_PORT:-49160}-${TURN_MAX_PORT:-49400}/udp"
+    expose: ["5349"]
+    depends_on: [caddy]
+
+volumes:
+  api_data:
+  caddy_data:
+  caddy_config:

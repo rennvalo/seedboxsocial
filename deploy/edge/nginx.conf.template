@@ -1,0 +1,49 @@
+# SeedBoxSocial edge SNI router (TCP 443).
+#
+# One public IP, one port 443, two TLS services:
+#   relay.<domain>   → coturn (TURN over TLS, "turns:relay.<domain>:443")
+#   everything else  → Caddy (web app, /api, wss://signal.<domain>)
+#
+# nginx never decrypts anything here: it peeks at the TLS ClientHello SNI
+# (ssl_preread) and passes the raw stream through. To a cafe firewall all of it
+# is just ordinary HTTPS on 443.
+#
+# Rendered by the official nginx image's envsubst step
+# (NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx → /etc/nginx/nginx.conf).
+
+worker_processes auto;
+events { worker_connections 8192; }
+
+stream {
+    log_format edge '$remote_addr [$time_local] sni=$ssl_preread_server_name -> $upstream_addr $status $bytes_sent/$bytes_received $session_time';
+    access_log /dev/stdout edge;
+    error_log  /dev/stderr warn;
+
+    map $ssl_preread_server_name $sbs_backend {
+        ${RELAY_DOMAIN}  relay_unwrap;
+        default          caddy_https;
+    }
+
+    upstream caddy_https  { server caddy:443; }
+    upstream relay_unwrap { server 127.0.0.1:15349; }
+    upstream coturn_tls   { server coturn:5349; }
+
+    # Public entry point. PROXY protocol carries the real client IP to Caddy.
+    server {
+        listen 443 reuseport;
+        listen [::]:443 reuseport;
+        ssl_preread on;
+        proxy_pass $sbs_backend;
+        proxy_protocol on;
+        proxy_connect_timeout 5s;
+        proxy_timeout 1h;
+    }
+
+    # coturn does not speak PROXY protocol: strip it on an internal hop.
+    server {
+        listen 127.0.0.1:15349 proxy_protocol;
+        proxy_pass coturn_tls;
+        proxy_connect_timeout 5s;
+        proxy_timeout 1h;
+    }
+}

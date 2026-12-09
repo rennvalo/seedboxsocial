@@ -1,0 +1,22 @@
+{
+  "name": "@seedboxsocial/signal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SeedBoxSocial WebSocket signaling service: introduces Live Boxes to each other over wss:// on port 443.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "bittorrent-tracker": "^11.2.3"
+  },
+  "devDependencies": {
+    "ws": "^8.23.1"
+  }
+}

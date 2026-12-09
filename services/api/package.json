@@ -1,0 +1,20 @@
+{
+  "name": "@seedboxsocial/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SeedBoxSocial metadata API: reels, members, live box heartbeats, relay credentials.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/seed.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

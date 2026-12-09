@@ -1,0 +1,132 @@
+# SeedBoxSocial — local development stack.
+# Everything runs in containers; nothing is installed on the host.
+#
+#   docker compose -f docker-compose.dev.yml up --build          # web on http://localhost:5173
+#   docker compose -f docker-compose.dev.yml --profile relay up  # also a local coturn for Tier-2 testing
+#   docker compose -f docker-compose.dev.yml run --rm api npm test
+#
+# (A plain `docker compose up` runs docker-compose.yml: the production app + Cloudflare Tunnel.)
+name: seedboxsocial-dev
+
+x-node-env: &node-env
+  NODE_ENV: development
+
+services:
+  api:
+    build: ./services/api
+    command: ["node", "--watch", "src/server.js"]
+    environment:
+      <<: *node-env
+      PORT: 4000
+      DB_PATH: /data/seedboxsocial.db
+      # Dev values are fixed here on purpose: .env holds the live site's settings
+      # (real domains, tunnel), which must not leak into the local stack.
+      PUBLIC_SIGNAL_URL: ws://localhost:4100
+      STUN_URLS: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
+      # Empty by default: the relay tier is off until you run the "relay" profile
+      # with DEV_TURN_URLS set (see README).
+      TURN_URLS: ${DEV_TURN_URLS:-}
+      TURN_SECRET: dev-only-turn-secret-change-me
+      TURN_TTL_SECONDS: 21600
+      ALLOW_INSECURE_WEBSEEDS: "true"
+      SEED_DEMO: "true"
+    volumes:
+      - ./services/api/src:/app/src
+      - ./services/api/test:/app/test
+      - api_data:/data
+    ports:
+      - "4000:4000"
+
+  signal:
+    build: ./services/signal
+    command: ["node", "--watch", "src/server.js"]
+    environment:
+      <<: *node-env
+      PORT: 4100
+      ALLOWED_ORIGINS: ""
+    volumes:
+      - ./services/signal/src:/app/src
+      - ./services/signal/test:/app/test
+    ports:
+      - "4100:4100"
+
+  web:
+    build:
+      context: ./apps/web
+      target: dev
+    environment:
+      <<: *node-env
+      API_PROXY_TARGET: http://api:4000
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./apps/web:/app
+      - web_node_modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+      - signal
+
+  # Optional local TURN relay for testing the cafe tier (plain TURN, no TLS).
+  coturn:
+    image: coturn/coturn:latest
+    profiles: ["relay"]
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=dev-only-turn-secret-change-me
+      - --realm=localhost
+      - --fingerprint
+      - --allow-loopback-peers
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+
+  # ── End-to-end tests (profile "e2e") ──────────────────────────────────────
+  # Generates two small H.264/AAC test reels with ffmpeg, then drives real
+  # Chrome decks against the running stack:
+  #   docker compose -f docker-compose.dev.yml up -d && docker compose -f docker-compose.dev.yml --profile e2e run --rm e2e
+  fixtures:
+    image: linuxserver/ffmpeg:latest
+    profiles: ["e2e"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      # A unique comment per run gives every run fresh reels (new fingerprints).
+      - >-
+        RUN=$$(date +%s%N);
+        ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i sine=frequency=440:sample_rate=44100
+        -t 20 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart
+        -metadata comment="seedboxsocial e2e $$RUN" /fixtures/test-reel.mp4 &&
+        ffmpeg -loglevel error -y -f lavfi -i smptebars=size=640x360:rate=30 -f lavfi -i sine=frequency=660:sample_rate=44100
+        -t 20 -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart
+        -metadata comment="seedboxsocial e2e b $$RUN" /fixtures/test-reel-b.mp4 &&
+        ls -la /fixtures
+    volumes:
+      - e2e_fixtures:/fixtures
+
+  e2e:
+    build: ./e2e
+    profiles: ["e2e"]
+    # Host networking so the browsers reach the stack exactly like a user would
+    # (localhost:5173 web, localhost:4100 signal).
+    network_mode: host
+    ipc: host
+    environment:
+      BASE_URL: http://localhost:5173
+      FIXTURES_DIR: /fixtures
+    volumes:
+      - e2e_fixtures:/fixtures:ro
+      - ./e2e/tests:/e2e/tests:ro
+    depends_on:
+      fixtures:
+        condition: service_completed_successfully
+
+volumes:
+  api_data:
+  web_node_modules:
+  e2e_fixtures:

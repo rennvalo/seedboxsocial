@@ -1,0 +1,80 @@
+# SeedBoxSocial — the default stack: the production app behind a Cloudflare Tunnel.
+# A plain `docker compose up` starts everything, including the tunnel.
+#
+# No inbound ports: cloudflared dials out to Cloudflare, which serves HTTPS
+# on 443 for your hostnames and forwards requests through the tunnel.
+#
+#   cp .env.example .env        # set APP_DOMAIN, SIGNAL_DOMAIN, CLOUDFLARE_TUNNEL_TOKEN
+#   docker compose up -d --build
+#
+# Local development (Vite hot reload, tests): docker-compose.dev.yml
+# Own public IP instead of a tunnel:          docker-compose.prod.yml
+#
+# Cloudflare dashboard → Zero Trust → Networks → Tunnels → your tunnel → Public hostnames:
+#   APP_DOMAIN     → HTTP  web:80
+#   SIGNAL_DOMAIN  → HTTP  web:80      (Caddy routes it to the signal service)
+#
+# Local check without the tunnel: http://localhost:8080
+name: seedboxsocial
+
+services:
+  api:
+    build: ./services/api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DB_PATH: /data/seedboxsocial.db
+      TRUST_PROXY: "true"
+      PUBLIC_SIGNAL_URL: ${PUBLIC_SIGNAL_URL:-wss://${SIGNAL_DOMAIN}}
+      STUN_URLS: ${STUN_URLS:-stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+      # A Cloudflare Tunnel only carries web traffic, so it cannot carry the
+      # TURN relay. Leave TURN_URLS empty unless the relay runs somewhere
+      # reachable directly (see README "Cloudflare Tunnel").
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_SECRET: ${TURN_SECRET:-unused-without-relay}
+      TURN_TTL_SECONDS: ${TURN_TTL_SECONDS:-21600}
+      BOX_TTL_SECONDS: ${BOX_TTL_SECONDS:-45}
+      ALLOW_INSECURE_WEBSEEDS: "false"
+      SEED_DEMO: ${SEED_DEMO:-true}
+    volumes:
+      - reel_data:/data
+    expose: ["4000"]
+
+  signal:
+    build: ./services/signal
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4100
+      ALLOWED_ORIGINS: ${SIGNAL_ALLOWED_ORIGINS:-https://${APP_DOMAIN}}
+      # Re-announce well inside Cloudflare's 100s idle WebSocket timeout.
+      ANNOUNCE_INTERVAL_MS: "60000"
+    expose: ["4100"]
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/caddy/Dockerfile
+      args:
+        CADDYFILE: deploy/caddy/Caddyfile.tunnel
+        VITE_DEFAULT_DEMO: ${VITE_DEFAULT_DEMO:-false}
+    restart: unless-stopped
+    environment:
+      SIGNAL_DOMAIN: ${SIGNAL_DOMAIN:?set SIGNAL_DOMAIN in .env}
+    ports:
+      - "127.0.0.1:8080:80"   # local check only; the public path is the tunnel
+    depends_on: [api, signal]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    # Equivalent to: cloudflared tunnel --no-autoupdate run --token <token>
+    # The token is read from TUNNEL_TOKEN so it never appears in the command line.
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on: [web]
+
+volumes:
+  reel_data:   # SQLite metadata (members, reels, heartbeats)
