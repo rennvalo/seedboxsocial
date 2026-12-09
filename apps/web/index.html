@@ -10,8 +10,52 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+      /* Splash: an old TV powering on. Plain HTML/CSS so it paints before the app loads. */
+      #splash { position: fixed; inset: 0; z-index: 9999; background: #050608; display: grid; place-items: center; overflow: hidden; pointer-events: none; transition: opacity .55s ease, filter .55s ease; }
+      #splash[hidden] { display: none; }
+      #splash.bye { opacity: 0; filter: brightness(2.2) blur(2px); }
+      #splash .tube { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #1a1f2b 0%, #0b0d12 55%, #020304 100%); transform-origin: center; animation: sbs-on 0.9s cubic-bezier(.2,.8,.2,1) both; }
+      #splash .noise { position: absolute; inset: -50%; opacity: .09; background-image: repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 73% 61%, #fff 0 1px, transparent 1px 4px); animation: sbs-noise .18s steps(3) infinite; }
+      #splash .lines { position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0,0,0,.35) 0 1px, transparent 1px 3px); }
+      #splash .vignette { position: absolute; inset: 0; box-shadow: inset 0 0 18vmin 6vmin #000; }
+      #splash .sweep { position: absolute; left: 0; right: 0; height: 18vh; background: linear-gradient(to bottom, transparent, rgba(0,229,255,.07), transparent); animation: sbs-sweep 2.4s linear .6s infinite; }
+      #splash .card { position: relative; text-align: center; font-family: Inter, system-ui, sans-serif; animation: sbs-in .7s ease-out .75s backwards; }
+      #splash .eyebrow { font: 600 clamp(10px, 1.4vw, 13px)/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .45em; color: #FF3B3B; text-transform: uppercase; margin-bottom: 1.4em; }
+      #splash .eyebrow i { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: #FF3B3B; margin-right: .7em; box-shadow: 0 0 10px #FF3B3B; animation: sbs-blink 1s steps(2) infinite; vertical-align: .05em; }
+      #splash h1 { margin: 0; font-weight: 800; letter-spacing: -.03em; font-size: clamp(42px, 9vw, 112px); line-height: .95; animation: sbs-jitter 2.2s steps(1) .9s; }
+      #splash h1 .a { color: #FFB000; text-shadow: 0 0 24px rgba(255,176,0,.55), 0 0 60px rgba(255,176,0,.25), -2px 0 rgba(255,0,80,.55), 2px 0 rgba(0,229,255,.45); }
+      #splash h1 .b { color: #00E5FF; text-shadow: 0 0 24px rgba(0,229,255,.5), 0 0 60px rgba(0,229,255,.2), -2px 0 rgba(255,0,80,.45), 2px 0 rgba(255,176,0,.35); }
+      #splash .bars { display: flex; height: clamp(8px, 1.2vw, 12px); width: min(560px, 74vw); margin: 1.6em auto 1.3em; border-radius: 2px; overflow: hidden; transform-origin: left; animation: sbs-bars .8s cubic-bezier(.2,.8,.2,1) 1.1s both; }
+      #splash .bars b { flex: 1; }
+      #splash .tag { font: 500 clamp(11px, 1.6vw, 15px)/1.4 "JetBrains Mono", ui-monospace, monospace; color: #94A3B8; letter-spacing: .18em; text-transform: uppercase; opacity: 0; animation: sbs-fade .6s ease-out 1.5s both; }
+      #splash .tag em { color: #F1F5F9; font-style: normal; }
+      @keyframes sbs-on { 0% { transform: scale(.004, .004); filter: brightness(6); } 35% { transform: scale(1, .006); filter: brightness(5); } 70% { transform: scale(1, 1); filter: brightness(1.6); } 100% { transform: scale(1, 1); filter: brightness(1); } }
+      @keyframes sbs-in { from { opacity: 0; transform: scale(1.06); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+      @keyframes sbs-fade { to { opacity: 1; } }
+      @keyframes sbs-bars { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @keyframes sbs-noise { 0% { transform: translate(0, 0); } 33% { transform: translate(-3%, 2%); } 66% { transform: translate(2%, -3%); } }
+      @keyframes sbs-sweep { from { top: -20vh; } to { top: 110vh; } }
+      @keyframes sbs-blink { 50% { opacity: .15; } }
+      @keyframes sbs-jitter { 0%, 100% { transform: none; } 12% { transform: translateX(-3px) skewX(-4deg); } 14% { transform: none; } 47% { transform: translateY(2px); } 49% { transform: none; } }
+      @media (prefers-reduced-motion: reduce) { #splash *, #splash { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true" hidden>
+      <div class="tube"></div>
+      <div class="noise"></div>
+      <div class="sweep"></div>
+      <div class="card">
+        <div class="eyebrow"><i></i>On the air</div>
+        <h1><span class="a">SeedBox</span><span class="b">Social</span></h1>
+        <div class="bars"><b style="background:#C0C0C0"></b><b style="background:#C0C000"></b><b style="background:#00C0C0"></b><b style="background:#00C000"></b><b style="background:#C000C0"></b><b style="background:#C00000"></b><b style="background:#0000C0"></b></div>
+        <div class="tag">Public access for <em>your home videos</em></div>
+      </div>
+      <div class="lines"></div>
+      <div class="vignette"></div>
+    </div>
+    <script src="/splash.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
