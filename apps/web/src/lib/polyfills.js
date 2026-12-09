@@ -4,6 +4,11 @@
 // iOS 17, the engine failed with "toHex is not a function" and the video never
 // started. These small fallbacks fill the gap and do nothing where the methods exist.
 
+// Record whether this browser can really write files to its private storage
+// (OPFS). Must be checked here, before the engine loads, because the engine
+// installs its own stand-in that does not work on iOS 17 Safari.
+globalThis.__sbsNativeFileWrite = !!globalThis.FileSystemFileHandle?.prototype?.createWritable
+
 const U8 = Uint8Array
 const HEX = '0123456789abcdef'
 

@@ -38,11 +38,13 @@ function startMirror () {
 async function newDeck (browser, { oldBrowser = false } = {}) {
   const context = await browser.newContext()
   // Act like an older browser (e.g. an iPhone on iOS 17) that lacks the new
-  // built-in Uint8Array hex/base64 methods the P2P engine relies on.
+  // built-in Uint8Array hex/base64 methods the P2P engine relies on...
   if (oldBrowser) {
     await context.addInitScript(() => {
       delete Uint8Array.prototype.toHex; delete Uint8Array.prototype.toBase64
       delete Uint8Array.fromHex; delete Uint8Array.fromBase64
+      // ...and has no working file storage writes (iOS 17 Safari).
+      if (globalThis.FileSystemFileHandle) delete FileSystemFileHandle.prototype.createWritable
     })
   }
   // Real decks, not the simulated signal.

@@ -8,7 +8,14 @@
 // Browser builds speak WebRTC + HTTPS only: no desktop-style TCP/UDP ports.
 
 import './polyfills.js' // must run before the engine loads (older iPhones)
+import MemoryChunkStore from 'memory-chunk-store'
 import { Api } from './api.js'
+
+// Where downloaded pieces are kept. The engine's default writes them to the
+// browser's private file storage, which fails on older Safari (iOS 17): the
+// first piece arrives and then nothing more is saved, so the video never
+// starts. Those browsers keep pieces in memory instead.
+const storeOpts = () => (globalThis.__sbsNativeFileWrite ? {} : { store: MemoryChunkStore, storeCacheSlots: 0 })
 
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov)$/i
 const HEARTBEAT_MS = 15_000
@@ -263,7 +270,8 @@ export async function tuneIn (reel) {
   const torrent = already || client.add(source, {
     announce: [ice.signalUrl],
     urlList: reel.webSeedUrl ? [reel.webSeedUrl] : undefined,
-    strategy: 'sequential'
+    strategy: 'sequential',
+    ...storeOpts()
   })
   return register(reel, torrent, 'viewer')
 }
@@ -306,7 +314,8 @@ export async function spinFile (file, { webSeedUrl, name } = {}) {
         announce: [ice.signalUrl],
         urlList: webSeedUrl ? [webSeedUrl] : undefined,
         comment: 'Broadcast on SeedBoxSocial',
-        createdBy: 'SeedBoxSocial'
+        createdBy: 'SeedBoxSocial',
+        ...storeOpts()
       }, torrent => {
         done = true
         client.removeListener('error', onErr)
