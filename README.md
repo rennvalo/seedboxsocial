@@ -119,9 +119,9 @@ This is the default: a plain `docker compose up` starts the app **and** the Clou
 
 ### What you need
 
-* Docker with Compose v2. On this Windows machine Docker lives inside WSL, so **run every command in a WSL (Ubuntu) terminal** from the project folder:
+* Docker with Compose v2. Run every command from the project folder. On Windows with Docker inside WSL, use a WSL (Ubuntu) terminal, for example:
   ```sh
-  cd /mnt/c/Users/Renn/Projects/seedboxsocial
+  cd /mnt/c/Users/<you>/Projects/seedboxsocial
   ```
 * A domain on Cloudflare, and a Cloudflare Tunnel.
 
@@ -347,7 +347,7 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 
 | Symptom | Fix |
 |---|---|
-| `docker: command not found` in PowerShell | Docker is inside WSL. Open a WSL (Ubuntu) terminal and `cd /mnt/c/Users/Renn/Projects/seedboxsocial`. |
+| `docker: command not found` in PowerShell | Docker is inside WSL. Open a WSL (Ubuntu) terminal and `cd` to the project folder (for example `/mnt/c/Users/<you>/Projects/seedboxsocial`). |
 | `set CLOUDFLARE_TUNNEL_TOKEN in .env` (or `SIGNAL_DOMAIN`) | `.env` is missing or the value is empty. Run `cp .env.example .env` and fill it in. |
 | `port is already allocated` (8080, 5173, 4000, 4100) | Something else uses that port, often the other stack. Stop it (`docker compose down`, or `docker compose -f docker-compose.dev.yml down`) and start again. |
 | `network ... not found` when running tests | A stale container is left over. Run `docker compose -f docker-compose.dev.yml --profile e2e down`, then retry. |
