@@ -1,8 +1,62 @@
-# SeedBoxSocial
+<p align="center">
+  <img src="docs/banner.svg" alt="SeedBoxSocial: public access for your home videos" width="100%">
+</p>
 
-A retro public-access TV channel and home-video sharing club. Members share home videos straight from their browser, other members' browsers become **Live Boxes** that pass chunks along, and a three-tier connection waterfall keeps playback working from home Wi-Fi all the way down to a hotel captive portal.
+<p align="center">
+  <b>A late-night public-access channel for your home videos.</b><br>
+  Pick a video, send the link, and it plays straight from your computer to theirs.<br>
+  No uploads. No accounts. No server in the middle.
+</p>
 
-Everything runs in Docker. Nothing needs to be installed on the host besides Docker itself: builds, databases, tests, even git and ffmpeg run in containers.
+<p align="center">
+  <img alt="Runs in Docker" src="https://img.shields.io/badge/runs%20in-Docker-00E5FF?style=flat-square&labelColor=141821&logo=docker&logoColor=00E5FF">
+  <img alt="Peer to peer over WebRTC" src="https://img.shields.io/badge/peer%20to%20peer-WebRTC-FFB000?style=flat-square&labelColor=141821&logo=webrtc&logoColor=FFB000">
+  <img alt="React and Tailwind" src="https://img.shields.io/badge/React-Tailwind-00E5FF?style=flat-square&labelColor=141821&logo=react&logoColor=00E5FF">
+  <img alt="Node and SQLite" src="https://img.shields.io/badge/Node-SQLite-FFB000?style=flat-square&labelColor=141821&logo=nodedotjs&logoColor=FFB000">
+  <img alt="Cloudflare Tunnel ready" src="https://img.shields.io/badge/Cloudflare%20Tunnel-ready-F1F5F9?style=flat-square&labelColor=141821&logo=cloudflare&logoColor=F38020">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="The Broadcast Guide: a grid of home videos with live signal meters" width="100%">
+</p>
+
+## 📼 What it is
+
+SeedBoxSocial is a retro home-video club that looks like late-night cable access and works like a group of VCRs passing tapes around. When you share a video, **your browser is the broadcaster**. Everyone watching helps pass it along while their tab is open, so popular videos get faster the more people tune in.
+
+| | |
+|---|---|
+| 📡 **Browser to browser** | Videos stream between viewers over WebRTC. The server only keeps the listing, never the video. |
+| 🎞️ **Any video format** | iPhone `.mov`, HEVC, WebM and more are converted on your own device before sharing. Nothing is uploaded. |
+| ☕ **Works on café Wi-Fi** | A three-step fallback: direct at home, an encrypted relay on port 443 behind strict firewalls (when you run one), and an optional always-on HTTPS copy (the **24/7 Jukebox**). |
+| 📺 **CRT everything** | A TV bezel with scanlines, a "Tracking" button, a power-on splash screen and a color-bar **Dead Air** card when nobody's broadcasting. |
+| 🏅 **Share Ratio badges** | From *Signal Vampire* to *Public Access Legend*, depending on how much you pass along. |
+| 🐳 **One `docker compose up`** | App, API, signaling and Cloudflare Tunnel in containers. Nothing installed on the host but Docker. |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/watch.png" alt="The SeedBox Deck video player inside a CRT bezel"><br><sub><b>The SeedBox Deck.</b> The badge under the player shows how the video reaches you.</sub></td>
+    <td width="50%"><img src="docs/screenshots/deadair.png" alt="The Dead Air color-bar test card"><br><sub><b>Dead Air.</b> Nobody has this reel loaded right now, so viewers can ping the sharer.</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/phone.png" alt="SeedBoxSocial on a phone" width="260"><br>
+  <sub>Works on phones too, including sharing straight from an iPhone.</sub>
+</p>
+
+### 🚀 Quick start
+
+```sh
+git clone https://github.com/rennvalo/seedboxsocial.git
+cd seedboxsocial
+cp .env.example .env      # add your domains and Cloudflare Tunnel token
+docker compose up -d --build
+```
+
+Then open your site and click **＋ Share a video**. Full setup, including the tunnel, is in [section 2](#2-running-the-live-site-cloudflare-tunnel). Just want to look around? Add `?demo=1` to the address for **Demo / Simulated Signal** mode.
+
+---
 
 **Contents**
 

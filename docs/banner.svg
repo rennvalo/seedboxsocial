@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="SeedBoxSocial: public access for your home videos">
+  <defs>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#000" opacity="0.28"/>
+    </pattern>
+    <radialGradient id="glow" cx="50%" cy="45%" r="65%">
+      <stop offset="0" stop-color="#1b2232"/>
+      <stop offset="1" stop-color="#0B0D12"/>
+    </radialGradient>
+    <linearGradient id="amber" x1="0" x2="1">
+      <stop offset="0" stop-color="#FFB000"/>
+      <stop offset="1" stop-color="#FFCB4D"/>
+    </linearGradient>
+    <filter id="bloom" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="360" rx="28" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="358" rx="27" fill="none" stroke="#242B3A" stroke-width="2"/>
+
+  <clipPath id="card"><rect width="1200" height="360" rx="28"/></clipPath>
+  <!-- SMPTE strip along the bottom -->
+  <g clip-path="url(#card)">
+  <g transform="translate(0 322)">
+    <rect x="0"    width="172" height="38" fill="#C0C0C0"/>
+    <rect x="171"  width="172" height="38" fill="#C0C000"/>
+    <rect x="342"  width="172" height="38" fill="#00C0C0"/>
+    <rect x="513"  width="172" height="38" fill="#00C000"/>
+    <rect x="684"  width="172" height="38" fill="#C000C0"/>
+    <rect x="855"  width="172" height="38" fill="#C00000"/>
+    <rect x="1026" width="174" height="38" fill="#0000C0"/>
+  </g>
+  <rect y="322" width="1200" height="38" fill="#0B0D12" opacity="0.35"/>
+  </g>
+
+  <!-- Cassette logo -->
+  <g transform="translate(96 104)" filter="url(#bloom)">
+    <rect x="0" y="0" width="150" height="100" rx="16" fill="none" stroke="#FFB000" stroke-width="8"/>
+    <rect x="28" y="62" width="94" height="22" rx="5" fill="none" stroke="#242B3A" stroke-width="5"/>
+    <g stroke="#00E5FF" stroke-width="6" fill="none">
+      <circle cx="50" cy="40" r="17"/>
+      <circle cx="100" cy="40" r="17"/>
+      <path d="M50 27v26M37 40h26M100 27v26M87 40h26"/>
+    </g>
+  </g>
+
+  <!-- Wordmark -->
+  <g font-family="'Plus Jakarta Sans','Inter','Segoe UI',Helvetica,Arial,sans-serif" font-weight="800">
+    <text x="290" y="182" font-size="92" letter-spacing="-2" filter="url(#bloom)">
+      <tspan fill="url(#amber)">SeedBox</tspan><tspan fill="#00E5FF">Social</tspan>
+    </text>
+  </g>
+  <text x="294" y="232" font-family="'JetBrains Mono','IBM Plex Mono',Consolas,monospace" font-size="22" letter-spacing="6" fill="#F1F5F9" opacity="0.9">PUBLIC ACCESS FOR YOUR HOME VIDEOS</text>
+
+  <!-- ON AIR badge -->
+  <g transform="translate(968 52)" font-family="'JetBrains Mono',Consolas,monospace">
+    <rect width="140" height="42" rx="10" fill="#2a0d14" stroke="#FF3B5C" stroke-width="2"/>
+    <circle cx="26" cy="21" r="7" fill="#FF3B5C">
+      <animate attributeName="opacity" values="1;0.25;1" dur="1.6s" repeatCount="indefinite"/>
+    </circle>
+    <text x="44" y="28" font-size="20" letter-spacing="3" fill="#FF3B5C">ON AIR</text>
+  </g>
+  <text x="96" y="286" font-family="'JetBrains Mono',Consolas,monospace" font-size="16" letter-spacing="4" fill="#64748B">CH 03 · NO UPLOADS · BROWSER TO BROWSER · PLEASE BE KIND, REWIND</text>
+
+  <rect width="1200" height="360" rx="28" fill="url(#scan)"/>
+</svg>
