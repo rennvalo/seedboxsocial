@@ -216,6 +216,31 @@ docker compose down -v
 
 The 8 demo listings come back on the next start while `SEED_DEMO=true`. Set `SEED_DEMO=false` in `.env` to start with an empty guide.
 
+**Delete all shared videos, but keep members.** There is no admin delete in the API (only the person who shared a video can remove it), so curl can't do this. Run this in the project folder instead, with the stack running (add `sudo` in front if your user isn't in the `docker` group):
+
+```sh
+docker compose exec -T api node -e '
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync("/data/seedboxsocial.db");
+const bak = "/data/backup-" + Date.now() + ".db";
+db.prepare("VACUUM INTO ?").run(bak);
+db.exec("PRAGMA foreign_keys = ON");
+const n = db.prepare("DELETE FROM reels WHERE is_demo = 0").run().changes;
+console.log("backup saved:", bak, "| videos deleted:", n);
+'
+```
+
+- It saves a copy of the database first (`/data/backup-<time>.db`, inside the volume).
+- It deletes every video members shared, along with their sharing and ping records. Members keep their names, and the demo listings stay.
+- To delete the demo listings too, change `WHERE is_demo = 0` to `WHERE 1 = 1`.
+- To undo, stop the stack and copy the backup over `seedboxsocial.db`:
+
+  ```sh
+  docker compose down
+  docker run --rm -v seedboxsocial_reel_data:/data alpine sh -c "cp /data/backup-<time>.db /data/seedboxsocial.db && rm -f /data/seedboxsocial.db-wal /data/seedboxsocial.db-shm"
+  docker compose up -d
+  ```
+
 ### Converting a video that gets rejected
 
 The site converts most videos itself (see [Any video format](#any-video-format)). For a file it can't handle (over 2 GB, or a format the device can't read), re-encode it to web-ready H.264/AAC MP4 with ffmpeg in a container. Put the file in a folder such as `samples/` (git-ignored):
