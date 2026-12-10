@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { createServer } from 'node:http'
-import { createReadStream, statSync, existsSync } from 'node:fs'
+import { createReadStream, statSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const FIXTURES = process.env.FIXTURES_DIR || '/fixtures'
@@ -59,7 +59,7 @@ async function newDeck (browser, { oldBrowser = false } = {}) {
 async function shareVideo (page, file, { name, title, mirror } = {}) {
   if (!page.url().startsWith('http')) await page.goto('/')
   await page.getByRole('banner').getByRole('button', { name: /Share a video/ }).click()
-  await page.getByRole('dialog').locator('input[type=file]').setInputFiles(join(FIXTURES, file))
+  await page.getByRole('dialog').locator('input[type=file]').setInputFiles(typeof file === 'string' ? join(FIXTURES, file) : file)
   const shareBtn = page.getByRole('button', { name: 'Share it' })
   await expect(shareBtn.or(page.getByText("This video can't be shared")).first()).toBeVisible({ timeout: 120_000 })
   if (!(await shareBtn.count())) throw new Error('Video rejected: ' + await page.getByRole('dialog').innerText())
@@ -216,6 +216,29 @@ test('Offline videos: they come back by themselves after a reload, or with one b
     await expect(creator.page.getByRole('banner')).toContainText('Sharing 1 video')
   } finally {
     await creator.context.close()
+  }
+})
+
+test('Remove: two taps on My videos, no browser dialog needed', async ({ browser }) => {
+  const deck = await newDeck(browser, { oldBrowser: true })
+  try {
+    let dialogs = 0
+    deck.page.on('dialog', d => { dialogs++; d.dismiss() }) // a blocked confirm() acts like "Cancel"
+    const title = `E2E Remove ${run}`
+    // A renamed copy, so it isn't "already shared" by another test in this run.
+    const file = { name: `remove-me-${run}.mp4`, mimeType: 'video/mp4', buffer: readFileSync(join(FIXTURES, 'test-reel.mp4')) }
+    await shareVideo(deck.page, file, { name: `E2E Remover ${run}`, title })
+    await deck.page.keyboard.press('Escape')
+    await deck.page.getByRole('banner').getByTitle('Your videos').click()
+    const row = deck.page.locator('.card', { hasText: title })
+    await row.getByTestId('remove-reel').click()
+    await expect(row.getByTestId('remove-reel')).toHaveText('Tap again to remove')
+    await row.getByTestId('remove-reel').click()
+    await expect(deck.page.getByText(`Removed "${title}".`)).toBeVisible({ timeout: 10_000 })
+    await expect(row).toHaveCount(0, { timeout: 10_000 })
+    expect(dialogs).toBe(0)
+  } finally {
+    await deck.context.close()
   }
 })
 

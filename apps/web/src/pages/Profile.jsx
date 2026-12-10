@@ -69,12 +69,27 @@ function ReelRow ({ reel, self, onChanged }) {
     if (file) doRespin(file)
     else input.current?.click()
   }
+  // No confirm() dialog: iPhone Safari can silently block it, which made
+  // Remove do nothing. First tap arms the button, second tap removes.
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 5000)
+    return () => clearTimeout(t)
+  }, [armed])
   const remove = async () => {
-    if (!confirm(`Remove "${reel.title}"? People will no longer be able to find or watch it.`)) return
-    await Api.deleteReel(reel.id)
-    forgetFile(reel.infoHash)
-    dropCopy(reel.infoHash)
-    onChanged?.()
+    if (!armed) return setArmed(true)
+    setArmed(false)
+    setBusy(true)
+    try {
+      await Api.deleteReel(reel.id)
+      forgetFile(reel.infoHash)
+      dropCopy(reel.infoHash)
+      notify(`Removed "${reel.title}".`)
+      onChanged?.()
+    } catch (err) {
+      notify(`Couldn't remove it: ${err.message || err}`, { ms: 7000 })
+    } finally { setBusy(false) }
   }
   return (
     <div className="card flex gap-3 p-3">
@@ -92,7 +107,9 @@ function ReelRow ({ reel, self, onChanged }) {
                 {busy ? <Spinner /> : null} Put back online
               </button>
             )}
-            <button className="btn-ghost px-2.5 py-1 text-xs text-ink-dim" onClick={remove}>Remove</button>
+            <button type="button" data-testid="remove-reel" disabled={busy}
+              className={`btn-ghost px-3 py-1.5 text-xs ${armed ? 'border-red-500 text-red-400' : 'text-ink-dim'}`}
+              onClick={remove}>{armed ? 'Tap again to remove' : 'Remove'}</button>
             <input ref={input} type="file" accept="video/mp4,.mp4,.m4v" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) doRespin(f); e.target.value = '' }} />
           </div>
         )}
