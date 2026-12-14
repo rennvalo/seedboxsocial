@@ -430,11 +430,37 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 | Video stays blank / "Connecting…" on an iPhone | Reload the page: older iPhones need the current version of the site. If it persists, check the request log (`docker compose logs seedbox`) for that device's heartbeats. |
 | Thin horizontal lines over the picture | That's the old-TV scanline effect. Tap the video and press **Lines on** to turn it off. |
 | No **Save video** button | The sharer turned saving off for that video, or demo mode is on. It is greyed out until the whole video has loaded. |
-| "That exact reel is already in the listings" | Someone already dropped that exact file. Find it in the guide and watch or spin that one. |
+| "This exact video has already been shared" | Someone already shared that exact file. Find it on the home page and watch it there. If it won't play and the person who shared it can't put it back online (or nobody knows who it was), remove the old listing on the server, then share the file again. See [Remove one video someone else shared](#remove-one-video-someone-else-shared). |
 | Plays at home, but not on cafe, hotel or campus Wi-Fi | That Wi-Fi blocks direct connections. Without a relay (the default behind a Cloudflare Tunnel) only reels with a Jukebox mirror play there. See [The relay tier](#the-relay-tier-behind-a-tunnel). |
 | Real videos show a fake test-card picture | Demo mode is on. Click **Exit demo** in the bar at the top, or open the site with `?demo=0`. |
 | Jukebox reel won't play from the mirror | Check the mirror URL is `https://`, serves the identical file, supports range requests, and sends the CORS headers in [Jukebox mirrors](#jukebox-mirrors), including `Cache-Control` in the allowed headers. |
 | Video plays, but the badge says "unknown" for a moment | Normal at the start; the route is detected within a few seconds of the first connection. |
+
+### Remove one video someone else shared
+
+Only the person who shared a video can remove it from the site. When they're gone (or nobody knows who it was) and the video is stuck offline, remove the listing on the server instead. Run this in the project folder with the stack running, putting part of the video's title in place of `TITLE`:
+
+```sh
+docker compose exec -T api node -e '
+const { DatabaseSync } = require("node:sqlite")
+const db = new DatabaseSync("/data/seedboxsocial.db")
+db.exec("PRAGMA foreign_keys = ON")
+const rows = db.prepare("SELECT id, title FROM reels WHERE title LIKE ?").all("%TITLE%")
+console.log(rows)
+if (rows.length === 1) { db.prepare("DELETE FROM reels WHERE id = ?").run(rows[0].id); console.log("removed") }
+else console.log("not removed: need exactly one match")'
+```
+
+It prints every title that matches and removes the video only when exactly one matches; with more, use more of the title. Its heartbeats, "put it back" pings and Station Shelf record go with it (the shelf file itself is cleared by the next tidy-up, within `SHELF_SWEEP_MINUTES` minutes). Then share the file again from the site.
+
+### Station Shelf
+
+| Symptom | Fix |
+|---|---|
+| Every page says "Technical difficulties (HTTP 502)" and `docker compose logs api` shows `EACCES: permission denied, mkdir '/shelf/.incoming'` | Fixed in the current version (the API now starts with the shelf off instead of crashing). Pull and `docker compose up -d --build`. |
+| `docker compose logs api` shows `[shelf] cannot write to /shelf` | The `reel_shelf` volume was created owned by root. Run `docker compose run --rm --no-deps -u root --entrypoint chown api -R node:node /shelf`, then `docker compose up -d`. To get the site going in the meantime, set `SHELF_MAX_GB=0`. |
+| `[shelf] SHELF_MAX_GB is ... but only ... GB is free on the disk` | Lower `SHELF_MAX_GB` or free up disk space (on Docker Desktop with WSL, that's drive C:). |
+| How full is it? | `curl -s http://localhost:8080/api/shelf` |
 
 ### Members and profiles
 
