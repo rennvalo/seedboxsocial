@@ -37,7 +37,14 @@ export function createShelf ({ db, config, now = () => Date.now(), log = console
   const dir = cfg.dir
   const incoming = join(dir, '.incoming')
   const boxTtlMs = config.boxTtlSeconds * 1000
-  if (cfg.enabled) mkdirSync(incoming, { recursive: true })
+  if (cfg.enabled) {
+    // A shelf problem must never take the whole API down: log it and carry on
+    // with the shelf off (the site then works exactly as it did before).
+    try { mkdirSync(incoming, { recursive: true }) } catch (err) {
+      log.error?.(`[shelf] cannot write to ${dir} (${err.code}): shelf turned off`)
+      cfg.enabled = false
+    }
+  }
 
   const finalPath = hash => join(dir, hash)
   const partPath = hash => join(incoming, `${hash}.part`)

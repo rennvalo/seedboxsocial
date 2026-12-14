@@ -5,7 +5,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY src ./src
 COPY test ./test
-RUN mkdir -p /data && chown node:node /data
+RUN mkdir -p /data /shelf && chown node:node /data /shelf
 USER node
 ENV PORT=4000 DB_PATH=/data/seedboxsocial.db
 EXPOSE 4000
