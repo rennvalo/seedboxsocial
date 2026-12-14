@@ -52,7 +52,8 @@ export function createShelf ({ db, config, now = () => Date.now(), log = console
 
   const q = {
     row: db.prepare('SELECT * FROM shelf WHERE reel_id = ?'),
-    rowByHash: db.prepare("SELECT * FROM shelf WHERE info_hash = ? AND status = 'stored'"),
+    rowByHash: db.prepare(`SELECT s.*, r.duration_sec FROM shelf s JOIN reels r ON r.id = s.reel_id
+                           WHERE s.info_hash = ? AND s.status = 'stored'`),
     reel: db.prepare('SELECT id, info_hash, tape_label, is_demo, jukebox_slot FROM reels WHERE id = ?'),
     used: db.prepare("SELECT COALESCE(SUM(CASE WHEN status = 'stored' THEN size_bytes END), 0) AS stored, COALESCE(SUM(CASE WHEN status = 'uploading' THEN size_bytes END), 0) AS reserved, SUM(status = 'stored') AS videos FROM shelf"),
     candidates: db.prepare(`SELECT s.reel_id, s.info_hash, s.size_bytes, s.last_shared_at,
@@ -327,10 +328,15 @@ export function createShelf ({ db, config, now = () => Date.now(), log = console
     return cfg.enabled && onShelfSet.has(reelId) && allowanceLeft()
   }
 
-  /** Current per-request rate in bits per second (Infinity = no limit). */
-  function rateNow () {
+  /**
+   * Current per-request rate in bits per second (Infinity = no limit).
+   * A viewer always gets at least 1.5x the video's own bitrate (floorBps), so
+   * playback never stutters because of the per-viewer cap; the total cap
+   * still applies.
+   */
+  function rateNow (floorBps = 0) {
     const total = cfg.maxMbps > 0 ? cfg.maxMbps * 1e6 : Infinity
-    const each = cfg.viewerMaxMbps > 0 ? cfg.viewerMaxMbps * 1e6 : Infinity
+    const each = cfg.viewerMaxMbps > 0 ? Math.max(cfg.viewerMaxMbps * 1e6, floorBps) : Infinity
     return Math.min(each, total / Math.max(1, active.size))
   }
 
@@ -342,6 +348,7 @@ export function createShelf ({ db, config, now = () => Date.now(), log = console
     if (!allowanceLeft()) throw new ShelfError(503, 'The shelf is resting until next month.')
     let size
     try { size = statSync(finalPath(hash)).size } catch { throw new ShelfError(404, 'Not on the shelf.') }
+    const floorBps = row.duration_sec > 0 ? 1.5 * (size * 8) / row.duration_sec : 0
 
     let start = 0
     let end = size - 1
@@ -378,7 +385,7 @@ export function createShelf ({ db, config, now = () => Date.now(), log = console
       let due = Date.now()
       while (pos <= end && !closed) {
         const want = Math.min(SEND_CHUNK, end - pos + 1)
-        const rate = rateNow()
+        const rate = rateNow(floorBps)
         if (Number.isFinite(rate)) {
           due = Math.max(due, Date.now() - 1000) + (want * 8 / rate) * 1000
           const wait = due - Date.now()

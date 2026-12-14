@@ -26,7 +26,9 @@ export default function OfflineBanner () {
     if (!member) return setOffline([])
     try {
       const { reels } = await Api.member(member.handle)
-      const off = reels.filter(r => !r.isDemo && !getBox(r.id) && !r.signal.creatorOnline && r.jukeboxSlot !== 'mirror')
+      // A video with the server's copy (shelfUrl) still plays, but is still
+      // brought back here by itself, so peers carry it and spare the server.
+      const off = reels.filter(r => !r.isDemo && !getBox(r.id) && !r.signal.creatorOnline && (r.jukeboxSlot !== 'mirror' || r.shelfUrl))
       const handles = await Promise.all(off.map(r => recallFile(r.infoHash)))
       setHasHandles(handles.some(Boolean))
       setOffline(off)
@@ -71,7 +73,8 @@ export default function OfflineBanner () {
     }
   }, [offline, demoMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = offline.filter(r => !trying.has(r.id))
+  // Never ask about a video that plays anyway from the server's copy.
+  const shown = offline.filter(r => !trying.has(r.id) && !r.shelfUrl)
   if (demoMode || shown.length === 0) return null
 
   const fix = async () => {

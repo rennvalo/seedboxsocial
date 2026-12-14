@@ -604,8 +604,8 @@ seedboxsocial/
 | `SHELF_MAX_VIDEO_GB` | `10` | Largest single video copied |
 | `SHELF_SAFE_COPIES` | `3` | Full copies online before a video that is being shared may be dropped |
 | `SHELF_SWEEP_MINUTES` | `10` | How often stalled uploads and a lowered cap are tidied up |
-| `SHELF_MAX_MBPS` | `20` | Total speed the server sends copies at (megabits/s, `0` = no limit) |
-| `SHELF_VIEWER_MAX_MBPS` | `8` | Most any one viewer gets from the server |
+| `SHELF_MAX_MBPS` | `100` | Total speed the server sends copies at (megabits/s, `0` = no limit) |
+| `SHELF_VIEWER_MAX_MBPS` | `30` | Most any one viewer gets from the server (never less than 1.5x the video's own bitrate) |
 | `SHELF_MONTHLY_GB` | `0` | Monthly data the server may send from copies (`0` = no limit) |
 | `VITE_DEFAULT_DEMO` | `false` | `true` starts new visitors in demo mode (needs `--build`). Anyone can also use `?demo=1` / `?demo=0` |
 | `RELAY_DOMAIN`, `ACME_EMAIL`, `PUBLIC_IP`, `TURN_MIN_PORT`, `TURN_MAX_PORT` | | Own-IP deployment only |

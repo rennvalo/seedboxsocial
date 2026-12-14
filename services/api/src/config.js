@@ -49,8 +49,8 @@ export function loadConfig (env = process.env) {
       sweepMinutes: Number(env.SHELF_SWEEP_MINUTES || 10),
       stallMinutes: Number(env.SHELF_STALL_MINUTES || 30),
       // Bandwidth the server spends sending its copies (megabits per second).
-      maxMbps: Number(env.SHELF_MAX_MBPS || 20),
-      viewerMaxMbps: Number(env.SHELF_VIEWER_MAX_MBPS || 8),
+      maxMbps: Number(env.SHELF_MAX_MBPS || 100),
+      viewerMaxMbps: Number(env.SHELF_VIEWER_MAX_MBPS || 30),
       // Data the server may send per calendar month; 0 = no limit.
       monthlyBytes: gb(env.SHELF_MONTHLY_GB, 0)
     }

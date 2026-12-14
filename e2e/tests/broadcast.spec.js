@@ -204,6 +204,15 @@ test('Offline videos: they come back by themselves after a reload, or with one b
     await expect(creator.page.getByTestId('offline-banner')).toHaveCount(0)
 
     // Without the copy (e.g. storage cleared), one button and the file picker.
+    // The server's own copy (the Station Shelf) would keep the video playing,
+    // and then there is nothing to ask about: take it off the shelf first.
+    await creator.page.evaluate(async (title) => {
+      const auth = { authorization: `Bearer ${localStorage.getItem('sbs.memberToken')}` }
+      const { member } = await (await fetch('/api/me', { headers: auth })).json()
+      const { reels } = await (await fetch(`/api/members/${member.handle}`, { headers: auth })).json()
+      const reel = reels.find(r => r.title === title)
+      await fetch(`/api/reels/${reel.id}/shelf`, { method: 'DELETE', headers: auth })
+    }, `E2E Return ${run}`)
     await creator.page.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry('my-videos', { recursive: true }))
     await creator.page.reload() // the tab that was playing the video is gone
     const banner = creator.page.getByTestId('offline-banner')

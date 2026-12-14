@@ -34,8 +34,8 @@ services:
       SHELF_DIR: /shelf
       SHELF_MAX_GB: ${DEV_SHELF_MAX_GB:-2}
       SHELF_MAX_VIDEO_GB: ${DEV_SHELF_MAX_GB:-2}
-      SHELF_MAX_MBPS: "20"
-      SHELF_VIEWER_MAX_MBPS: "8"
+      SHELF_MAX_MBPS: "100"
+      SHELF_VIEWER_MAX_MBPS: "30"
     volumes:
       - ./services/api/src:/app/src
       - ./services/api/test:/app/test
