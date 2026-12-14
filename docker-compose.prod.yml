@@ -29,8 +29,18 @@ services:
       BOX_TTL_SECONDS: ${BOX_TTL_SECONDS:-45}
       ALLOW_INSECURE_WEBSEEDS: "false"
       SEED_DEMO: ${SEED_DEMO:-true}
+      # Station Shelf: server copies of shared videos (see README).
+      SHELF_DIR: /shelf
+      SHELF_MAX_GB: ${SHELF_MAX_GB:-100}
+      SHELF_MAX_VIDEO_GB: ${SHELF_MAX_VIDEO_GB:-10}
+      SHELF_SAFE_COPIES: ${SHELF_SAFE_COPIES:-3}
+      SHELF_SWEEP_MINUTES: ${SHELF_SWEEP_MINUTES:-10}
+      SHELF_MAX_MBPS: ${SHELF_MAX_MBPS:-20}
+      SHELF_VIEWER_MAX_MBPS: ${SHELF_VIEWER_MAX_MBPS:-8}
+      SHELF_MONTHLY_GB: ${SHELF_MONTHLY_GB:-0}
     volumes:
       - api_data:/data
+      - reel_shelf:/shelf
     expose: ["4000"]
 
   signal:
@@ -104,5 +114,6 @@ services:
 
 volumes:
   api_data:
+  reel_shelf:   # Station Shelf: server copies of shared videos (a cache)
   caddy_data:
   caddy_config:

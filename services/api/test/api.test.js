@@ -8,9 +8,13 @@ import { seedDemo } from '../src/seed.js'
 import { makeTurnCredentials } from '../src/turn.js'
 import { badgeFor } from '../src/badges.js'
 import { tapeLabelInfoHash } from '../src/tapeLabel.js'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const config = loadConfig({
   DB_PATH: ':memory:',
+  SHELF_DIR: mkdtempSync(join(tmpdir(), 'shelf-')),
   PUBLIC_SIGNAL_URL: 'wss://signal.example.test',
   TURN_SECRET: 'test-secret',
   TURN_URLS: 'turns:relay.example.test:443?transport=tcp,turn:relay.example.test:3478?transport=udp',

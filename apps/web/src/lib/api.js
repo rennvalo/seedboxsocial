@@ -1,4 +1,5 @@
-// Thin client for the metadata API. Video bytes never go through here.
+// Thin client for the metadata API. Video bytes only go through here for the
+// quiet Station Shelf upload (shelf.js).
 
 const TOKEN_KEY = 'sbs.memberToken'
 const CLIENT_KEY = 'sbs.clientId'
@@ -54,6 +55,19 @@ export const Api = {
   join: (handle, displayName) => api('/api/members', { method: 'POST', body: { handle, displayName } }),
   ackSpinRequests: reelId => api('/api/me/spin-requests/ack', { method: 'POST', body: reelId ? { reelId } : {} }),
   networkCheck: () => api('/api/network-check'),
+  shelfStart: id => api(`/api/reels/${encodeURIComponent(id)}/shelf`, { method: 'POST' }),
+  shelfStatus: id => api(`/api/reels/${encodeURIComponent(id)}/shelf`),
+  shelfPart: async (id, offset, blob) => {
+    const token = getToken()
+    const res = await fetch(`/api/reels/${encodeURIComponent(id)}/shelf/part?offset=${offset}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: blob
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) throw new ApiError(res.status, data?.error || `HTTP ${res.status}`)
+    return data
+  },
   heartbeat: body => api('/api/boxes/heartbeat', { method: 'POST', body: { clientId: getClientId(), ...body } }),
   signOff: reelId => {
     const payload = JSON.stringify({ clientId: getClientId(), reelId })

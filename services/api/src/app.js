@@ -5,6 +5,7 @@ import { buildIceServers, makeTurnCredentials } from './turn.js'
 import { badgeFor, shareRatio, BADGES } from './badges.js'
 import { buildMagnet, isAllowedWebSeed, isInfoHash, parseMagnet } from './magnet.js'
 import { tapeLabelInfoHash } from './tapeLabel.js'
+import { createShelf } from './shelf.js'
 
 export const FORMAT_TAGS = ['VHS Rip', 'MiniDV', 'Camcorder', 'Home Movie']
 export const ROUTES = ['home-p2p', 'cafe-relay', 'jukebox-https', 'unknown']
@@ -54,7 +55,7 @@ function str (v, { name, min = 0, max = 200, optional = false } = {}) {
   return s
 }
 
-export function createApp ({ db, config }) {
+export function createApp ({ db, config, shelf = createShelf({ db, config }) }) {
   const app = express()
   app.disable('x-powered-by')
   if (config.trustProxy) app.set('trust proxy', true)
@@ -92,10 +93,10 @@ export function createApp ({ db, config }) {
                            FROM boxes WHERE reel_id = ? AND spinning = 1 AND last_seen > ?`),
     watchersFor: db.prepare('SELECT COUNT(*) AS n FROM boxes WHERE reel_id = ? AND last_seen > ?'),
     box: db.prepare('SELECT * FROM boxes WHERE reel_id = ? AND client_id = ?'),
-    upsertBox: db.prepare(`INSERT INTO boxes (reel_id, client_id, member_id, role, route, spinning, up_bytes, down_bytes, first_seen, last_seen)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    upsertBox: db.prepare(`INSERT INTO boxes (reel_id, client_id, member_id, role, route, spinning, up_bytes, down_bytes, first_seen, last_seen, complete)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                            ON CONFLICT (reel_id, client_id) DO UPDATE SET member_id = excluded.member_id, role = excluded.role,
-                             route = excluded.route, spinning = excluded.spinning, up_bytes = excluded.up_bytes,
+                             route = excluded.route, spinning = excluded.spinning, complete = excluded.complete, up_bytes = excluded.up_bytes,
                              down_bytes = excluded.down_bytes, last_seen = excluded.last_seen`),
     signOff: db.prepare('DELETE FROM boxes WHERE reel_id = ? AND client_id = ?'),
     pruneBoxes: db.prepare('DELETE FROM boxes WHERE last_seen < ?'),
@@ -130,6 +131,10 @@ export function createApp ({ db, config }) {
 
   const serializeReel = (r, live) => {
     const boxes = Number(live?.boxes || 0)
+    // A copy on the Station Shelf plays like an always-on mirror. The web app
+    // already treats 'mirror' as always on air, so nothing on screen changes.
+    const onShelf = shelf.onShelf(r.id)
+    const jukeboxSlot = onShelf && r.jukebox_slot === 'none' ? 'mirror' : r.jukebox_slot
     return {
       id: r.id,
       slug: r.slug,
@@ -144,7 +149,8 @@ export function createApp ({ db, config }) {
       formatTag: r.format_tag,
       thumb: r.thumb_data,
       webSeedUrl: r.web_seed_url,
-      jukeboxSlot: r.jukebox_slot,
+      jukeboxSlot,
+      shelfUrl: onShelf ? shelf.mediaUrl(r.info_hash) : null,
       allowSave: r.allow_save !== 0,
       isDemo: !!r.is_demo,
       createdAt: r.created_at,
@@ -158,8 +164,8 @@ export function createApp ({ db, config }) {
         liveBoxes: boxes,
         creatorOnline: Number(live?.creators || 0) > 0,
         routes: { homeP2P: Number(live?.home || 0), cafeRelay: Number(live?.relay || 0), jukeboxHttps: Number(live?.jukebox || 0) },
-        jukeboxOnAir: r.jukebox_slot !== 'none',
-        offAir: boxes === 0 && r.jukebox_slot === 'none'
+        jukeboxOnAir: jukeboxSlot !== 'none',
+        offAir: boxes === 0 && jukeboxSlot === 'none'
       }
     }
   }
@@ -335,6 +341,7 @@ export function createApp ({ db, config }) {
     const r = q.reelBySlug.get(req.params.id, req.params.id)
     if (!r) throw new HttpError(404, 'Reel not found')
     if (r.creator_id !== m.id) throw new HttpError(403, 'Only the creator can pull this reel off the air.')
+    shelf.remove(r.id)
     q.deleteReel.run(r.id)
     res.json({ ok: true })
   })
@@ -364,6 +371,7 @@ export function createApp ({ db, config }) {
     const role = b.role === 'creator' && member?.id === r.creator_id ? 'creator' : 'viewer'
     const route = ROUTES.includes(b.route) ? b.route : 'unknown'
     const spinning = b.spinning === false ? 0 : 1
+    const complete = role === 'creator' || b.complete === true ? 1 : 0
     const up = Math.max(0, Math.floor(Number(b.upBytes) || 0))
     const down = Math.max(0, Math.floor(Number(b.downBytes) || 0))
     const t = now()
@@ -373,9 +381,11 @@ export function createApp ({ db, config }) {
       // Counters are cumulative per session; a drop means the tab restarted.
       const dUp = Math.min(MAX_DELTA_BYTES, prev && up >= prev.up_bytes ? up - prev.up_bytes : up)
       const dDown = Math.min(MAX_DELTA_BYTES, prev && down >= prev.down_bytes ? down - prev.down_bytes : down)
-      q.upsertBox.run(r.id, clientId, member?.id || null, role, route, spinning, up, down, prev?.first_seen || t, t)
+      q.upsertBox.run(r.id, clientId, member?.id || null, role, route, spinning, up, down, prev?.first_seen || t, t, complete)
       if (member && (dUp || dDown)) q.addBytes.run(dUp, dDown, member.id)
     })
+
+    if (spinning) shelf.noteShared(r.id)
 
     const live = q.liveBoxesFor.get(r.id, boxCutoff())
     res.json({ ok: true, nextHeartbeatMs: 15_000, signal: serializeReel(r, live).signal })
@@ -390,6 +400,47 @@ export function createApp ({ db, config }) {
     }
     res.status(204).end()
   })
+
+  // ---------- Station Shelf (server copies; invisible to members) ----------
+  const creatorReel = req => {
+    const m = requireMember(req)
+    const r = q.reelBySlug.get(req.params.id, req.params.id)
+    if (!r) throw new HttpError(404, 'Reel not found')
+    if (r.creator_id !== m.id) throw new HttpError(403, 'Only the creator can do that.')
+    return r
+  }
+
+  app.get('/api/shelf', (req, res) => {
+    const u = shelf.usage()
+    res.set('cache-control', 'no-store').json({ ...u, sentThisMonth: shelf.monthSent() })
+  })
+
+  app.post('/api/reels/:id/shelf', guard(limitWrites), (req, res) => {
+    const r = creatorReel(req)
+    res.json(shelf.reserve(r.id))
+  })
+
+  app.get('/api/reels/:id/shelf', (req, res) => {
+    const r = creatorReel(req)
+    res.set('cache-control', 'no-store').json(shelf.status(r.id))
+  })
+
+  app.put('/api/reels/:id/shelf/part', express.raw({ type: () => true, limit: '64mb' }), async (req, res) => {
+    const r = creatorReel(req)
+    const offset = Number(req.query.offset)
+    if (!Number.isInteger(offset) || offset < 0) throw bad('offset missing')
+    if (!Buffer.isBuffer(req.body)) throw bad('Send the chunk as raw bytes.')
+    res.json(await shelf.writePart(r.id, offset, req.body))
+  })
+
+  app.delete('/api/reels/:id/shelf', (req, res) => {
+    const r = creatorReel(req)
+    shelf.remove(r.id)
+    res.json({ ok: true })
+  })
+
+  // The shelf copy itself: a plain HTTPS web seed with byte ranges.
+  app.get('/api/media/:hash', (req, res) => shelf.serve(req, res, String(req.params.hash).toLowerCase()))
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'No such channel.' }))
 

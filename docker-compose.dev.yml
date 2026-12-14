@@ -30,10 +30,17 @@ services:
       TURN_TTL_SECONDS: 21600
       ALLOW_INSECURE_WEBSEEDS: "true"
       SEED_DEMO: "true"
+      # A small shelf so dropping old videos is easy to try locally.
+      SHELF_DIR: /shelf
+      SHELF_MAX_GB: ${DEV_SHELF_MAX_GB:-2}
+      SHELF_MAX_VIDEO_GB: ${DEV_SHELF_MAX_GB:-2}
+      SHELF_MAX_MBPS: "20"
+      SHELF_VIEWER_MAX_MBPS: "8"
     volumes:
       - ./services/api/src:/app/src
       - ./services/api/test:/app/test
       - api_data:/data
+      - shelf_data:/shelf
     ports:
       - "4000:4000"
 
@@ -137,5 +144,6 @@ services:
 
 volumes:
   api_data:
+  shelf_data:
   web_node_modules:
   e2e_fixtures:

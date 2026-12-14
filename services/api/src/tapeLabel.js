@@ -61,3 +61,65 @@ export function tapeLabelInfoHash (buf) {
     return null
   }
 }
+
+/** Minimal bencode decoder (strings stay Buffers). Returns { value, next }. */
+function decode (buf, i) {
+  const c = buf[i]
+  if (c === 0x69) {
+    const end = buf.indexOf(0x65, i)
+    if (end < 0) throw new Error('bad int')
+    return { value: Number(buf.subarray(i + 1, end).toString('latin1')), next: end + 1 }
+  }
+  if (c === 0x6c) {
+    const out = []
+    i++
+    while (buf[i] !== 0x65) {
+      if (i >= buf.length) throw new Error('unterminated')
+      const d = decode(buf, i); out.push(d.value); i = d.next
+    }
+    return { value: out, next: i + 1 }
+  }
+  if (c === 0x64) {
+    const out = {}
+    i++
+    while (buf[i] !== 0x65) {
+      if (i >= buf.length) throw new Error('unterminated')
+      const k = readString(buf, i)
+      const d = decode(buf, k.next)
+      out[k.value.toString('latin1')] = d.value
+      i = d.next
+    }
+    return { value: out, next: i + 1 }
+  }
+  if (c >= C_0 && c <= C_9) {
+    const end = skip(buf, i)
+    const colon = buf.indexOf(0x3a, i)
+    return { value: buf.subarray(colon + 1, end), next: end }
+  }
+  throw new Error('unknown token')
+}
+
+/**
+ * The piece index inside a tape label: piece length, total length and the
+ * SHA-1 of every piece. Used to check a server copy byte for byte.
+ * Returns null if malformed. Multi-file reels are reported as such.
+ */
+export function readPieces (buf) {
+  try {
+    const { value } = decode(Buffer.from(buf), 0)
+    const info = value?.info
+    if (!info || !Buffer.isBuffer(info.pieces)) return null
+    const pieceLength = info['piece length']
+    if (!Number.isInteger(pieceLength) || pieceLength <= 0) return null
+    const multiFile = Array.isArray(info.files)
+    const length = multiFile
+      ? info.files.reduce((n, f) => n + (Number(f.length) || 0), 0)
+      : info.length
+    if (!Number.isInteger(length) || length <= 0) return null
+    const count = Math.ceil(length / pieceLength)
+    if (info.pieces.length !== count * 20) return null
+    return { pieceLength, length, count, pieces: info.pieces, multiFile }
+  } catch {
+    return null
+  }
+}

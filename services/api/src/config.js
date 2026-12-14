@@ -8,8 +8,14 @@ const list = (v, fallback = []) =>
 const bool = (v, fallback = false) =>
   v === undefined || v === '' ? fallback : ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase())
 
+const gb = (v, fallback) => {
+  const n = v === undefined || v === '' ? fallback : Number(v)
+  return Math.floor((Number.isFinite(n) && n >= 0 ? n : fallback) * 1e9)
+}
+
 export function loadConfig (env = process.env) {
   const turnSecret = env.TURN_SECRET || ''
+  const shelfMaxBytes = gb(env.SHELF_MAX_GB, 100)
   return {
     port: Number(env.PORT || 4000),
     dbPath: env.DB_PATH || './seedboxsocial.db',
@@ -29,6 +35,24 @@ export function loadConfig (env = process.env) {
     // Seed the database with demo reels on first boot.
     seedDemo: bool(env.SEED_DEMO, true),
     trustProxy: bool(env.TRUST_PROXY, false),
-    maxTapeLabelBytes: Number(env.MAX_TAPE_LABEL_BYTES || 2 * 1024 * 1024)
+    maxTapeLabelBytes: Number(env.MAX_TAPE_LABEL_BYTES || 2 * 1024 * 1024),
+    // The Station Shelf: the server's own copies of shared videos, so they keep
+    // playing after the sharer leaves. Invisible to members.
+    shelf: {
+      // SHELF_MAX_GB=0 turns the shelf off: the site works exactly as before.
+      enabled: shelfMaxBytes > 0,
+      dir: env.SHELF_DIR || './shelf',
+      maxBytes: shelfMaxBytes,
+      maxVideoBytes: gb(env.SHELF_MAX_VIDEO_GB, 10),
+      // Full copies online before a video that is being shared may be dropped.
+      safeCopies: Number(env.SHELF_SAFE_COPIES || 3),
+      sweepMinutes: Number(env.SHELF_SWEEP_MINUTES || 10),
+      stallMinutes: Number(env.SHELF_STALL_MINUTES || 30),
+      // Bandwidth the server spends sending its copies (megabits per second).
+      maxMbps: Number(env.SHELF_MAX_MBPS || 20),
+      viewerMaxMbps: Number(env.SHELF_VIEWER_MAX_MBPS || 8),
+      // Data the server may send per calendar month; 0 = no limit.
+      monthlyBytes: gb(env.SHELF_MONTHLY_GB, 0)
+    }
   }
 }

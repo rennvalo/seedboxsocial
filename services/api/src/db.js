@@ -19,6 +19,9 @@ export function openDb (path) {
 function migrate (db) {
   const cols = new Set(db.prepare('PRAGMA table_info(reels)').all().map(c => c.name))
   if (!cols.has('allow_save')) db.exec('ALTER TABLE reels ADD COLUMN allow_save INTEGER NOT NULL DEFAULT 1')
+  const boxCols = new Set(db.prepare('PRAGMA table_info(boxes)').all().map(c => c.name))
+  // 1 = this box holds the whole video (counts as a full copy for the shelf).
+  if (!boxCols.has('complete')) db.exec('ALTER TABLE boxes ADD COLUMN complete INTEGER NOT NULL DEFAULT 0')
 }
 
 /** Run fn inside a transaction. */

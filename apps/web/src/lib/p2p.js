@@ -10,6 +10,7 @@
 import './polyfills.js' // must run before the engine loads (older iPhones)
 import MemoryChunkStore from 'memory-chunk-store'
 import { Api } from './api.js'
+import { keepOnShelf } from './shelf.js'
 import { isStaleBuildError, reloadForUpdate } from './update.js'
 
 // Where downloaded pieces are kept. The engine's default writes them to the
@@ -252,6 +253,8 @@ async function beat (box) {
       route: box.route || 'unknown',
       // A deck with zero chunks cannot serve anyone, so it is not a Live Box yet.
       spinning: box.role === 'creator' || !!box.torrent?.done || (box.torrent?.downloaded || 0) > 0,
+      // Holds the whole video (a full copy others can rely on).
+      complete: box.role === 'creator' || !!box.torrent?.done,
       upBytes: box.torrent?.uploaded || 0,
       // A creator's own file is counted as "downloaded" by the engine when it
       // is hashed; that is not bytes received from anyone, so it does not count.
@@ -291,6 +294,8 @@ function register (reel, torrent, role) {
   })
   torrent.on('done', emit)
   setTimeout(() => beat(box), 1500)
+  // The sharer's own file: quietly give the server a copy (the Station Shelf).
+  if (role === 'creator' && torrent.sbsFile) keepOnShelf(reel, torrent.sbsFile)
   // Bound memory: keep sharing only the most recently watched videos.
   const watched = [...boxes.values()].filter(b => b.role !== 'creator').sort((a, b) => a.startedAt - b.startedAt)
   for (const old of watched.slice(0, Math.max(0, watched.length - MAX_WATCHED_SHARED))) release(old.reelId, { force: true })
@@ -322,7 +327,40 @@ export async function tuneIn (reel) {
     strategy: 'sequential',
     ...storeOpts()
   })
+  if (!already) useShelfWhenNeeded(torrent, reel)
   return register(reel, torrent, 'viewer')
+}
+
+const SHELF_GRACE_MS = 5000
+
+/**
+ * Peers first: the server's copy (the Station Shelf) is only used when nobody
+ * else can send the video, or they can't keep up with playback. A web seed
+ * given up front would be pulled from eagerly even with plenty of peers.
+ */
+function useShelfWhenNeeded (torrent, reel) {
+  if (!reel.shelfUrl) return
+  const url = new URL(reel.shelfUrl, location.origin).href
+  let added = false
+  const add = () => {
+    if (added || torrent.destroyed) return
+    if (!torrent.ready) { torrent.once('ready', add); return }
+    added = true
+    clearInterval(timer)
+    try { torrent.addWebSeed(url) } catch {}
+  }
+  // Bytes per second the video needs to play smoothly.
+  const needed = reel.sizeBytes && reel.durationSec ? reel.sizeBytes / reel.durationSec : 500_000
+  const check = () => {
+    if (torrent.destroyed || torrent.done) return clearInterval(timer)
+    if (!torrent.numPeers || torrent.downloadSpeed < needed) add()
+  }
+  const timer = setInterval(check, SHELF_GRACE_MS)
+  torrent.once('close', () => clearInterval(timer))
+  if (!reel.signal?.liveBoxes) {
+    // Nobody else has it: start from the shelf straight away.
+    add()
+  }
 }
 
 /** Leave the deck. If keepSpinning, the reel stays loaded and keeps sharing chunks. */
@@ -370,6 +408,7 @@ export async function spinFile (file, { webSeedUrl, name } = {}) {
       }, torrent => {
         done = true
         client.removeListener('error', onErr)
+        torrent.sbsFile = file
         resolve({
           torrent,
           infoHash: torrent.infoHash,

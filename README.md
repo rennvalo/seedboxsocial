@@ -244,7 +244,7 @@ All commands run from the project folder in a WSL terminal.
 
 ### Data and backups
 
-Members, reel listings and heartbeats live in a SQLite database in the Docker volume `seedboxsocial_reel_data`. Video files are never stored on the server.
+Members, reel listings and heartbeats live in a SQLite database in the Docker volume `seedboxsocial_reel_data`. The server's own copies of shared videos (the Station Shelf, see [How streaming works](#7-how-streaming-works)) live in `seedboxsocial_reel_shelf`. That volume is a cache: it doesn't need backing up.
 
 Back up the database:
 
@@ -456,7 +456,7 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 A few details make the waterfall work in practice:
 
 * **Signaling** happens over one `wss://` socket on 443 (the signal hostname).
-* **Tape labels.** When a creator drops a reel, the browser fingerprints it locally and the API stores only the small piece index (the "tape label", verified against the info hash). Viewers load it from `/api/reels/:slug/tape-label`, so they can start pulling from a Jukebox mirror right away, even with zero peers online. No video bytes ever touch the API.
+* **Tape labels.** When a creator drops a reel, the browser fingerprints it locally and the API stores only the small piece index (the "tape label", verified against the info hash). Viewers load it from `/api/reels/:slug/tape-label`, so they can start pulling from a Jukebox mirror right away, even with zero peers online. The only video bytes the API handles are the Station Shelf copies (below).
 * **Route badge.** The deck reads `RTCPeerConnection.getStats()` for each connected peer (relay vs direct candidate pair) and checks for web-seed connections, then shows what is *actually* carrying chunks. It re-checks a few seconds after each new connection, so even a fast transfer gets the right badge.
 * **Network self-test.** On load the app calls `/api/network-check` (probe targets plus fresh relay credentials) and probes STUN (including a symmetric-NAT check), TURN on 443, and the WSS socket from the browser. The `/signal-check` page shows the verdict.
 * **Live boxes.** Every deck heartbeats `/api/boxes/heartbeat` every 15s with its route and byte counters. A box drops out after 45s of silence, and the counters feed each member's Share Ratio.
@@ -469,6 +469,16 @@ A Cloudflare Tunnel only carries web traffic (HTTP and WebSockets). It cannot ca
 * **Tier 2** (Cafe TLS Relay) is off by default (`TURN_URLS` empty). Viewers on restrictive Wi-Fi fall back to a reel's Jukebox mirror, or to Dead Air.
 
 To turn Tier 2 on, the relay has to run somewhere directly reachable: a managed TURN service (for example Cloudflare's TURN service, which offers TLS on 443), or coturn on a host with open ports, using the `coturn` service and `turnserver.conf` from [option 8](#8-other-deployment-option-own-public-ip). Then set `TURN_URLS` (and `TURN_SECRET` for coturn) in `.env`.
+
+### The Station Shelf (server copies)
+
+So that videos keep playing after their sharer closes the tab, the server keeps its own copy of each shared video and serves it as an always-on web seed. Members don't see any of this: the sharer's browser uploads the copy quietly in the background after sharing, the API checks every piece against the video's tape label, and players treat the copy like a Jukebox mirror.
+
+* **Turn it on or off** with `SHELF_MAX_GB` in `.env`. `0` turns it off and the site works exactly as before. Then `docker compose up -d`.
+* **Space.** Below `SHELF_MAX_GB` nothing is removed. At the cap, room for a new video is made by dropping the video nobody has shared for the longest time. A video someone is sharing right now always counts as fresh. If every video is being shared, a video with at least `SHELF_SAFE_COPIES` full copies online may be dropped, since peers can carry it. If even that isn't enough, the new video simply isn't copied and stays peer-to-peer. A dropped video goes back to how it worked before: peers if any, otherwise Dead Air.
+* **Bandwidth.** Players use peers first and only pull from the server copy when there are no peers or they're too slow. The server never sends more than `SHELF_MAX_MBPS` in total or `SHELF_VIEWER_MAX_MBPS` to one viewer, and optionally stops for the month after `SHELF_MONTHLY_GB`.
+* **Disk.** Copies live in the `reel_shelf` Docker volume. On Docker Desktop with WSL that's on drive C:, so make sure it has room for `SHELF_MAX_GB`. The API log warns at start-up if it doesn't.
+* **Check usage:** `curl -s http://localhost:8080/api/shelf`.
 
 ### Jukebox mirrors
 
@@ -564,6 +574,13 @@ seedboxsocial/
 | `TURN_TTL_SECONDS` | `21600` | Lifetime of relay credentials |
 | `BOX_TTL_SECONDS` | `45` | A box missing heartbeats this long is offline |
 | `SEED_DEMO` | `true` | Add the demo listings to an empty database |
+| `SHELF_MAX_GB` | `100` | Space for the server's copies of shared videos; `0` turns the Station Shelf off |
+| `SHELF_MAX_VIDEO_GB` | `10` | Largest single video copied |
+| `SHELF_SAFE_COPIES` | `3` | Full copies online before a video that is being shared may be dropped |
+| `SHELF_SWEEP_MINUTES` | `10` | How often stalled uploads and a lowered cap are tidied up |
+| `SHELF_MAX_MBPS` | `20` | Total speed the server sends copies at (megabits/s, `0` = no limit) |
+| `SHELF_VIEWER_MAX_MBPS` | `8` | Most any one viewer gets from the server |
+| `SHELF_MONTHLY_GB` | `0` | Monthly data the server may send from copies (`0` = no limit) |
 | `VITE_DEFAULT_DEMO` | `false` | `true` starts new visitors in demo mode (needs `--build`). Anyone can also use `?demo=1` / `?demo=0` |
 | `RELAY_DOMAIN`, `ACME_EMAIL`, `PUBLIC_IP`, `TURN_MIN_PORT`, `TURN_MAX_PORT` | | Own-IP deployment only |
 
@@ -588,6 +605,10 @@ After changing `.env`, run `docker compose up -d` (add `--build` for `VITE_DEFAU
 | POST | `/api/reels/:id/spin-requests` | Tell the creator someone hit Dead Air (sent automatically) |
 | POST | `/api/boxes/heartbeat` | Live box heartbeat `{reelId, role, route, upBytes, downBytes}` |
 | POST | `/api/boxes/sign-off` | Box leaving (sendBeacon) |
+| GET | `/api/shelf` | Station Shelf usage: bytes stored, reserved, cap, sent this month |
+| POST/GET/DELETE | `/api/reels/:id/shelf` | Reserve room for / check / remove the server copy (creator) |
+| PUT | `/api/reels/:id/shelf/part?offset=N` | Upload whole pieces of the copy, in order (creator) |
+| GET | `/api/media/:infoHash` | The server copy, with byte ranges (web seed) |
 
 Auth is a bearer token from `POST /api/members`, kept in the browser's localStorage.
 

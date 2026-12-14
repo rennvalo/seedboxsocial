@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS boxes (
   spinning      INTEGER NOT NULL DEFAULT 1,       -- 1 = sharing chunks, 0 = watching only
   up_bytes      INTEGER NOT NULL DEFAULT 0,       -- cumulative for this session
   down_bytes    INTEGER NOT NULL DEFAULT 0,
+  complete      INTEGER NOT NULL DEFAULT 0,       -- 1 = holds the whole video (a full copy)
   first_seen    INTEGER NOT NULL,
   last_seen     INTEGER NOT NULL,
   PRIMARY KEY (reel_id, client_id)
@@ -63,3 +64,27 @@ CREATE TABLE IF NOT EXISTS spin_requests (
   seen          INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS spin_requests_reel ON spin_requests (reel_id, seen);
+
+-- The Station Shelf: the server's own copy of a shared video (a web seed), so
+-- it keeps playing after the sharer leaves. Files live in SHELF_DIR named by
+-- info hash. Capped by SHELF_MAX_GB; see shelf.js for the eviction rules.
+CREATE TABLE IF NOT EXISTS shelf (
+  reel_id         TEXT PRIMARY KEY REFERENCES reels(id) ON DELETE CASCADE,
+  info_hash       TEXT NOT NULL UNIQUE,
+  size_bytes      INTEGER NOT NULL,
+  status          TEXT NOT NULL CHECK (status IN ('uploading', 'stored', 'dropped', 'declined')),
+  verified_bytes  INTEGER NOT NULL DEFAULT 0,
+  reserved_at     INTEGER NOT NULL,
+  stored_at       INTEGER,
+  last_shared_at  INTEGER NOT NULL,
+  last_upload_at  INTEGER,
+  dropped_at      INTEGER,
+  drop_reason     TEXT
+);
+CREATE INDEX IF NOT EXISTS shelf_quiet ON shelf (status, last_shared_at);
+
+-- Bytes the server sent from the shelf, per calendar month ('2026-12').
+CREATE TABLE IF NOT EXISTS shelf_usage (
+  month         TEXT PRIMARY KEY,
+  bytes_sent    INTEGER NOT NULL DEFAULT 0
+);
