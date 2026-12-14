@@ -84,6 +84,7 @@ export function createApp ({ db, config, shelf = createShelf({ db, config }) }) 
                             duration_sec, format_tag, thumb_data, web_seed_url, jukebox_slot, creator_id, is_demo, created_at, allow_save)
                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     deleteReel: db.prepare('DELETE FROM reels WHERE id = ?'),
+    setTapeLabel: db.prepare('UPDATE reels SET tape_label = ? WHERE id = ? AND tape_label IS NULL'),
     tapeLabel: db.prepare('SELECT tape_label FROM reels WHERE slug = ? OR id = ?'),
     liveBoxes: db.prepare(`SELECT reel_id, COUNT(*) AS boxes, SUM(role = 'creator') AS creators,
                              SUM(route = 'home-p2p') AS home, SUM(route = 'cafe-relay') AS relay, SUM(route = 'jukebox-https') AS jukebox
@@ -295,14 +296,23 @@ export function createApp ({ db, config, shelf = createShelf({ db, config }) }) 
     if (!FORMAT_TAGS.includes(b.formatTag)) throw bad(`Format tag must be one of: ${FORMAT_TAGS.join(', ')}`)
     const parsed = parseMagnet(b.magnetUri)
     if (!parsed) throw bad('Reel link is not a valid magnet link.')
-    if (q.reelByHash.get(parsed.infoHash)) throw new HttpError(409, 'That exact reel is already in the listings.')
-
     let tapeLabel = null
     if (b.tapeLabel) {
       if (typeof b.tapeLabel !== 'string') throw bad('Tape label must be base64')
       tapeLabel = Buffer.from(b.tapeLabel, 'base64')
       if (tapeLabel.length > config.maxTapeLabelBytes) throw bad('Tape label is too large')
       if (tapeLabelInfoHash(tapeLabel) !== parsed.infoHash) throw bad('Tape label does not match the reel link.')
+    }
+
+    // The exact same video is already listed (maybe stuck offline, maybe its
+    // sharer is gone for good): this member becomes another source for it
+    // instead of creating a duplicate. Their browser shares it from now on,
+    // and the Station Shelf can take its copy from them.
+    const dup = q.reelByHash.get(parsed.infoHash)
+    if (dup) {
+      if (tapeLabel) q.setTapeLabel.run(tapeLabel, dup.id)
+      const r = q.reelBySlug.get(dup.id, dup.id)
+      return res.status(200).json({ reel: serializeReel(r, q.liveBoxesFor.get(r.id, boxCutoff())), joined: true })
     }
 
     const jukeboxSlot = JUKEBOX.includes(b.jukeboxSlot) ? b.jukeboxSlot : 'none'
@@ -409,6 +419,15 @@ export function createApp ({ db, config, shelf = createShelf({ db, config }) }) 
     if (r.creator_id !== m.id) throw new HttpError(403, 'Only the creator can do that.')
     return r
   }
+  // Any member may hand the server its copy: every piece is checked against the
+  // reel's tape label, so only the identical video can ever get onto the shelf.
+  // (This is how a video whose sharer is gone gets back on the shelf.)
+  const memberReel = req => {
+    requireMember(req)
+    const r = q.reelBySlug.get(req.params.id, req.params.id)
+    if (!r) throw new HttpError(404, 'Reel not found')
+    return r
+  }
 
   app.get('/api/shelf', (req, res) => {
     const u = shelf.usage()
@@ -416,17 +435,17 @@ export function createApp ({ db, config, shelf = createShelf({ db, config }) }) 
   })
 
   app.post('/api/reels/:id/shelf', guard(limitWrites), (req, res) => {
-    const r = creatorReel(req)
+    const r = memberReel(req)
     res.json(shelf.reserve(r.id))
   })
 
   app.get('/api/reels/:id/shelf', (req, res) => {
-    const r = creatorReel(req)
+    const r = memberReel(req)
     res.set('cache-control', 'no-store').json(shelf.status(r.id))
   })
 
   app.put('/api/reels/:id/shelf/part', express.raw({ type: () => true, limit: '64mb' }), async (req, res) => {
-    const r = creatorReel(req)
+    const r = memberReel(req)
     const offset = Number(req.query.offset)
     if (!Number.isInteger(offset) || offset < 0) throw bad('offset missing')
     if (!Buffer.isBuffer(req.body)) throw bad('Send the chunk as raw bytes.')

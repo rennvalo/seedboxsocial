@@ -430,7 +430,7 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 | Video stays blank / "Connecting…" on an iPhone | Reload the page: older iPhones need the current version of the site. If it persists, check the request log (`docker compose logs seedbox`) for that device's heartbeats. |
 | Thin horizontal lines over the picture | That's the old-TV scanline effect. Tap the video and press **Lines on** to turn it off. |
 | No **Save video** button | The sharer turned saving off for that video, or demo mode is on. It is greyed out until the whole video has loaded. |
-| "This exact video has already been shared" | Someone already shared that exact file. Find it on the home page and watch it there. If it won't play and the person who shared it can't put it back online (or nobody knows who it was), remove the old listing on the server, then share the file again. See [Remove one video someone else shared](#remove-one-video-someone-else-shared). |
+| A video is stuck offline and its sharer is gone | Share the same file again from the site. Instead of a duplicate, you become another source for the existing listing ("This video was already on the site. You're sharing it now…"), and the server takes its Station Shelf copy from you, so it keeps playing after you leave. It must be the identical file. To get rid of the listing altogether, see [Remove one video someone else shared](#remove-one-video-someone-else-shared). |
 | Plays at home, but not on cafe, hotel or campus Wi-Fi | That Wi-Fi blocks direct connections. Without a relay (the default behind a Cloudflare Tunnel) only reels with a Jukebox mirror play there. See [The relay tier](#the-relay-tier-behind-a-tunnel). |
 | Real videos show a fake test-card picture | Demo mode is on. Click **Exit demo** in the bar at the top, or open the site with `?demo=0`. |
 | Jukebox reel won't play from the mirror | Check the mirror URL is `https://`, serves the identical file, supports range requests, and sends the CORS headers in [Jukebox mirrors](#jukebox-mirrors), including `Cache-Control` in the allowed headers. |
@@ -438,7 +438,7 @@ Start with `docker compose ps` and `docker compose logs -f <service>`, and the `
 
 ### Remove one video someone else shared
 
-Only the person who shared a video can remove it from the site. When they're gone (or nobody knows who it was) and the video is stuck offline, remove the listing on the server instead. Run this in the project folder with the stack running, putting part of the video's title in place of `TITLE`:
+Only the person who shared a video can remove it from the site. To bring a stuck video back, just share the same file again (see above). To get rid of the listing for good when its sharer is gone (or nobody knows who it was), remove it on the server instead. Run this in the project folder with the stack running, putting part of the video's title in place of `TITLE`:
 
 ```sh
 docker compose exec -T api node -e '
@@ -626,14 +626,14 @@ After changing `.env`, run `docker compose up -d` (add `--build` for `VITE_DEFAU
 | GET | `/api/reels` | Broadcast Guide listing with live signal |
 | GET | `/api/reels/:slug` | One reel |
 | GET | `/api/reels/:slug/tape-label` | Piece index (binary) |
-| POST | `/api/reels` | Publish reel metadata (auth) |
+| POST | `/api/reels` | Publish reel metadata (auth). If the same video is already listed, returns that reel with `joined: true` instead of a duplicate |
 | DELETE | `/api/reels/:id` | Pull a reel off the air (creator) |
 | POST | `/api/reels/:id/spin-requests` | Tell the creator someone hit Dead Air (sent automatically) |
 | POST | `/api/boxes/heartbeat` | Live box heartbeat `{reelId, role, route, upBytes, downBytes}` |
 | POST | `/api/boxes/sign-off` | Box leaving (sendBeacon) |
 | GET | `/api/shelf` | Station Shelf usage: bytes stored, reserved, cap, sent this month |
-| POST/GET/DELETE | `/api/reels/:id/shelf` | Reserve room for / check / remove the server copy (creator) |
-| PUT | `/api/reels/:id/shelf/part?offset=N` | Upload whole pieces of the copy, in order (creator) |
+| POST/GET/DELETE | `/api/reels/:id/shelf` | Reserve room for / check (any member) / remove (creator) the server copy |
+| PUT | `/api/reels/:id/shelf/part?offset=N` | Upload whole pieces of the copy, in order; each piece is checked against the tape label (any member) |
 | GET | `/api/media/:infoHash` | The server copy, with byte ranges (web seed) |
 
 Auth is a bearer token from `POST /api/members`, kept in the browser's localStorage.

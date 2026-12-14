@@ -173,7 +173,7 @@ export default function DropReelModal () {
         await discard(spun.infoHash)
         spun = await spinFile(file, { webSeedUrl: mirror })
       }
-      const { reel } = await Api.createReel({
+      const { reel, joined } = await Api.createReel({
         title: form.title.trim() || capitalize(titleFromFile(file.name)) || 'Untitled tape',
         description: form.description,
         formatTag: form.formatTag,
@@ -192,9 +192,11 @@ export default function DropReelModal () {
       saveCopy(reel.infoHash, file) // in the background: lets the site bring it back online by itself next time
       setPublished(reel)
       setPhase('live')
-      notify('Your video is on the air. Link copied!')
+      // joined: this exact video was already listed (maybe stuck offline); now
+      // this browser shares it too, and its copy can go on the server.
+      notify(joined ? 'This video was already on the site. You\'re sharing it now, so it\'s back on the air. Link copied!' : 'Your video is on the air. Link copied!')
     } catch (err) {
-      setError(err.status === 409 && /reel/i.test(err.message) ? 'This exact video has already been shared. Find it on the home page.' : err.message || String(err))
+      setError(err.message || String(err))
       setPhase('form')
     }
   }

@@ -47,12 +47,12 @@ async function setup (env = {}) {
   const base = `http://127.0.0.1:${server.address().port}`
   let token = null
 
-  const call = async (method, path, body, { raw, headers = {} } = {}) => {
+  const call = async (method, path, body, { raw, headers = {} } = {}, tok = token) => {
     const res = await fetch(base + path, {
       method,
       headers: {
         ...(raw ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : {}),
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(tok ? { authorization: `Bearer ${tok}` } : {}),
         ...headers
       },
       body: raw || (body ? JSON.stringify(body) : undefined)
@@ -84,7 +84,12 @@ async function setup (env = {}) {
   const beat = (reel, clientId, extra = {}) => call('POST', '/api/boxes/heartbeat', { reelId: reel.id, clientId, ...extra })
   const status = async reel => (await call('GET', `/api/reels/${reel.id}/shelf`)).json.status
 
-  return { config, shelf, call, share, upload, beat, status, close: () => server.close() }
+  const joinAs = async handle => {
+    const r = await call('POST', '/api/members', { handle }, {}, null)
+    token = r.json.token
+  }
+
+  return { config, shelf, call, share, upload, beat, status, joinAs, close: () => server.close() }
 }
 
 // ---------- tests ----------
@@ -263,5 +268,29 @@ test('SHELF_MAX_GB=0 turns the shelf off: the site works as before', async () =>
     assert.equal(reel.shelfUrl, null)
     assert.equal(reel.jukeboxSlot, 'none')
     assert.equal((await s.call('GET', `/api/media/${a.infoHash}`)).status, 404)
+  } finally { s.close() }
+})
+
+test('sharing a video that is already listed makes you another source, and lets you give the server its copy', async () => {
+  const s = await setup()
+  try {
+    const a = await s.share(1000)
+    // Someone else, with the identical file, shares it again.
+    await s.joinAs('second_sharer')
+    const again = await s.call('POST', '/api/reels', {
+      title: 'Same tape, new name', formatTag: 'VHS Rip', magnetUri: `magnet:?xt=urn:btih:${a.infoHash}`, tapeLabel: a.label.toString('base64')
+    })
+    assert.equal(again.status, 200)
+    assert.equal(again.json.joined, true)
+    assert.equal(again.json.reel.id, a.id, 'no duplicate listing')
+    assert.equal(again.json.reel.title, 'Tape 1', 'the original listing is kept')
+
+    // They can put it on the shelf (every piece is checked)...
+    assert.equal((await s.upload(a)).status, 'stored')
+    const reel = (await s.call('GET', `/api/reels/${a.id}`)).json.reel
+    assert.equal(reel.signal.offAir, false)
+    // ...but only the original sharer can remove it.
+    assert.equal((await s.call('DELETE', `/api/reels/${a.id}/shelf`)).status, 403)
+    assert.equal((await s.call('DELETE', `/api/reels/${a.id}`)).status, 403)
   } finally { s.close() }
 })
